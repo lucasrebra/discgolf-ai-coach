@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 930" width="1480" height="930" font-family="Noto Sans, Segoe UI, Helvetica, Arial, sans-serif"><defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5b6770"/></marker></defs><rect width="1480" height="930" fill="#fff"/><text x="40" y="50" font-size="26" fill="#1f2933" font-weight="700" text-anchor="start">Disc Golf AI Coach: tecnologías en uso</text>
+<text x="40" y="77" font-size="15" fill="#5b6770" font-weight="400" text-anchor="start">Todo se ejecuta en local y en CPU. Sin nube, sin GPU y sin API de pago.</text>
+<rect x="40" y="112" width="200" height="64" rx="8" fill="#eef1f3" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="140" y="140" font-size="16" fill="#1f2933" font-weight="700" text-anchor="middle">Vídeo del móvil</text>
+<text x="140" y="162" font-size="13" fill="#5b6770" font-weight="400" text-anchor="middle">el archivo no se modifica</text>
+<path d="M140 176 V222" fill="none" stroke="#5b6770" stroke-width="2" marker-end="url(#a)"/>
+<text x="264" y="150" font-size="15" fill="#5b6770" font-weight="400" text-anchor="start">Un solo comando, app.py analyze, ejecuta los cinco pasos en orden</text>
+<rect x="40" y="228" width="256" height="236" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="56" y="256" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start">1. Leer el vídeo</text>
+<text x="56" y="277" font-size="13" fill="#5b6770" font-weight="400" text-anchor="start">ingest</text>
+<text x="56" y="304" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">Tiempos reales de cada</text>
+<text x="56" y="324" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">fotograma y calidad</text>
+<rect x="41" y="346" width="254" height="117" rx="7" fill="#e3f1ef"/>
+<text x="56" y="376" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">FFmpeg 4.4 (ffprobe)</text>
+<text x="56" y="404" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">OpenCV 5.1</text>
+<text x="56" y="432" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">NumPy 2.2</text>
+<path d="M296 287 H322" fill="none" stroke="#5b6770" stroke-width="2" marker-end="url(#a)"/>
+<rect x="326" y="228" width="256" height="236" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="342" y="256" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start">2. Detectar el cuerpo</text>
+<text x="342" y="277" font-size="13" fill="#5b6770" font-weight="400" text-anchor="start">pose</text>
+<text x="342" y="304" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">33 puntos del cuerpo</text>
+<text x="342" y="324" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">en cada fotograma</text>
+<rect x="327" y="346" width="254" height="117" rx="7" fill="#e3f1ef"/>
+<text x="342" y="376" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">MediaPipe 1.4</text>
+<text x="342" y="404" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">Pose Landmarker (full)</text>
+<text x="342" y="432" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">OpenCV 5.1</text>
+<path d="M582 287 H608" fill="none" stroke="#5b6770" stroke-width="2" marker-end="url(#a)"/>
+<rect x="612" y="228" width="256" height="236" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="628" y="256" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start">3. Medir</text>
+<text x="628" y="277" font-size="13" fill="#5b6770" font-weight="400" text-anchor="start">features</text>
+<text x="628" y="304" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">Limpia, suaviza y calcula</text>
+<text x="628" y="324" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">ángulos y velocidades</text>
+<rect x="613" y="346" width="254" height="117" rx="7" fill="#e3f1ef"/>
+<text x="628" y="376" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">NumPy 2.2</text>
+<text x="628" y="404" font-size="16" fill="#0b4f49" font-weight="400" text-anchor="start">(filtro Savitzky–Golay)</text>
+<text x="628" y="432" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">pandas 2.3</text>
+<path d="M868 287 H894" fill="none" stroke="#5b6770" stroke-width="2" marker-end="url(#a)"/>
+<rect x="898" y="228" width="256" height="236" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="914" y="256" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start">4. Encontrar momentos</text>
+<text x="914" y="277" font-size="13" fill="#5b6770" font-weight="400" text-anchor="start">segment</text>
+<text x="914" y="304" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">Reach back, release y</text>
+<text x="914" y="324" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">demás eventos y fases</text>
+<rect x="899" y="346" width="254" height="117" rx="7" fill="#e3f1ef"/>
+<text x="914" y="376" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">Reglas propias</text>
+<text x="914" y="404" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">SciPy 1.15</text>
+<text x="914" y="432" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">NumPy 2.2</text>
+<path d="M1154 287 H1180" fill="none" stroke="#5b6770" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1184" y="228" width="256" height="236" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="1200" y="256" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start">5. Resumir</text>
+<text x="1200" y="277" font-size="13" fill="#5b6770" font-weight="400" text-anchor="start">signature</text>
+<text x="1200" y="304" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">Une todo en un único</text>
+<text x="1200" y="324" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">archivo por lanzamiento</text>
+<rect x="1185" y="346" width="254" height="117" rx="7" fill="#e3f1ef"/>
+<text x="1200" y="376" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">Pydantic 2.14</text>
+<text x="1200" y="404" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">JSON</text>
+<text x="1200" y="432" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start"></text>
+<path d="M740 464 V510" fill="none" stroke="#5b6770" stroke-width="2" marker-end="url(#a)"/>
+<rect x="40" y="516" width="1400" height="66" rx="8" fill="#eef1f3" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="60" y="544" font-size="16" fill="#1f2933" font-weight="700" text-anchor="start">Carpeta outputs/: resultados de cada lanzamiento</text>
+<text x="60" y="567" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">Datos en JSON y CSV · gráficos con Matplotlib 3.10 · vídeos con el esqueleto dibujado con OpenCV y FFmpeg (H.264)</text>
+<rect x="40" y="630" width="446" height="122" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="56" y="658" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start">Anotar a mano</text>
+<text x="470" y="658" font-size="13" fill="#5b6770" font-weight="400" text-anchor="end">annotate</text>
+<text x="56" y="684" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">Página local donde marcas los momentos</text>
+<rect x="41" y="704" width="444" height="47" rx="7" fill="#e3f1ef"/>
+<text x="56" y="733" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">Streamlit 1.65 · OpenCV</text>
+<path d="M263.0 582 V624" fill="none" stroke="#5b6770" stroke-width="2" marker-end="url(#a)"/>
+<rect x="517" y="630" width="446" height="122" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="533" y="658" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start">Medir el error</text>
+<text x="947" y="658" font-size="13" fill="#5b6770" font-weight="400" text-anchor="end">evaluate</text>
+<text x="533" y="684" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">Compara tus marcas con las estimaciones</text>
+<rect x="518" y="704" width="444" height="47" rx="7" fill="#e3f1ef"/>
+<text x="533" y="733" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">NumPy · PyYAML</text>
+<path d="M740.0 582 V624" fill="none" stroke="#5b6770" stroke-width="2" marker-end="url(#a)"/>
+<rect x="994" y="630" width="446" height="122" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="1010" y="658" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start">Comprobar</text>
+<text x="1424" y="658" font-size="13" fill="#5b6770" font-weight="400" text-anchor="end">verify</text>
+<text x="1010" y="684" font-size="14" fill="#1f2933" font-weight="400" text-anchor="start">Recalcula todo y confirma que sale igual</text>
+<rect x="995" y="704" width="444" height="47" rx="7" fill="#e3f1ef"/>
+<text x="1010" y="733" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">Mismas librerías de los pasos 1 a 4</text>
+<path d="M1217.0 582 V624" fill="none" stroke="#5b6770" stroke-width="2" marker-end="url(#a)"/>
+<path d="M486 691 H511" fill="none" stroke="#5b6770" stroke-width="2" marker-end="url(#a)"/>
+<text x="40" y="800" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start">Base común</text>
+<rect x="40" y="816" width="225" height="66" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="54" y="843" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">Python 3.10</text>
+<text x="54" y="865" font-size="13" fill="#5b6770" font-weight="400" text-anchor="start">lenguaje</text>
+<rect x="275" y="816" width="225" height="66" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="289" y="843" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">Pydantic 2.14</text>
+<text x="289" y="865" font-size="13" fill="#5b6770" font-weight="400" text-anchor="start">formato de los datos</text>
+<rect x="510" y="816" width="225" height="66" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="524" y="843" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">PyYAML 6.0</text>
+<text x="524" y="865" font-size="13" fill="#5b6770" font-weight="400" text-anchor="start">configuración</text>
+<rect x="745" y="816" width="225" height="66" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="759" y="843" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">pytest 9.2</text>
+<text x="759" y="865" font-size="13" fill="#5b6770" font-weight="400" text-anchor="start">88 pruebas</text>
+<rect x="980" y="816" width="225" height="66" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="994" y="843" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">Git</text>
+<text x="994" y="865" font-size="13" fill="#5b6770" font-weight="400" text-anchor="start">versiones, solo local</text>
+<rect x="1215" y="816" width="225" height="66" rx="8" fill="#fff" stroke="#9aa5ae" stroke-width="1.5"/>
+<text x="1229" y="843" font-size="16" fill="#0b4f49" font-weight="600" text-anchor="start">NVIDIA Jetson</text>
+<text x="1229" y="865" font-size="13" fill="#5b6770" font-weight="400" text-anchor="start">Ubuntu 22.04, ARM64</text></svg>
