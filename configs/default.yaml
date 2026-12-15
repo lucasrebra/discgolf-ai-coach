@@ -1,6 +1,6 @@
 # Processing configuration. Every output stores a copy plus its SHA-256.
 # Bump config_version when defaults change in a way that affects results.
-config_version: "0.6.0"
+config_version: "0.7.0"
 
 ingestion:
   # Frame intervals whose coefficient of variation exceeds this are treated as VFR.
@@ -120,3 +120,6 @@ segmentation:
   quiet_activity_fraction: 0.1      # of the clip's highest body activity
   quiet_duration_s: 0.15
   min_detected_confidence: 0.4      # below: status low_confidence
+  # Warn that the handedness may be wrong when the event sequence fits the other hand better.
+  other_hand_min_score: 7.0         # sequence score the other hand must reach
+  other_hand_margin: 1.0            # and by how much it must beat the given hand (if that one fits at all)

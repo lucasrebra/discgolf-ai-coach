@@ -41,7 +41,7 @@ evaluation ── compares predictions vs manual annotations across a dataset
 
 | Module | Responsibility | Status |
 |---|---|---|
-| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.6.0) |
+| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.7.0) |
 | `motion_engine/config.py` | Typed config, YAML layering, SHA-256 for provenance | done |
 | `motion_engine/io.py` | Atomic JSON writes, environment capture | done |
 | `motion_engine/video_processing/video_metadata.py` | ffprobe probing, PTS timeline, rotation, VFR stats | done |

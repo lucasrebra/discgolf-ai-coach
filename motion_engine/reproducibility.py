@@ -16,6 +16,7 @@ from .schemas import (
     FeatureSet, FrameTimeline, NormalizedPose, PredictedEvents, PredictedPhases, RawPose, ThrowContext, VideoMetadata,
 )
 from .segmentation import HeuristicSegmenter
+from .segmentation.handedness import check_handedness
 from .video_processing import VideoReader, probe_video
 
 
@@ -77,6 +78,8 @@ def verify_throw(out: Path) -> dict[str, Any]:
             segmenter = HeuristicSegmenter(cfg.segmentation)
             again = segmenter.segment(FeatureSet(source_video_sha256=raw.source_video_sha256,
                                                  config_sha256=cfg.sha256(), series=series), context)
+            result["handedness_check_identical"] = (
+                events.handedness_check == check_handedness(raw, context, again, cfg, direction))
             result["same_segmenter"] = (segmenter.name, segmenter.version) == (events.segmenter, events.segmenter_version)
             # Compared in JSON form: tuples and lists are the same thing once stored.
             result["events_identical"] = ([e.model_dump(mode="json") for e in again.events]

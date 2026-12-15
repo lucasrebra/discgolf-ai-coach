@@ -54,7 +54,8 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
   Release found on 8 of 10, 7 within 67 ms. Not human labels, so not validation.
 - The thrower is chosen by arm movement (`pose/people.py`, `pose/thrower.py`). Only one clip (`teeoff_rh`) needed
   the switch, so its thresholds are barely tested. Two active people in view is untested on real video.
-- A wrong `--handedness` is not detected (`teeoff_rh` is left-handed and was first run as right-handed).
+- `handedness_doubtful` (`segmentation/handedness.py`) compares the sequence score of both hands. It only warns, never
+  changes the hand. On held-out clips: 5 of 9 wrong hands caught, 1 false alarm. Do not tune it on `librarians_rh_b`.
   Still needed: own throws at 60+ FPS, static camera, true side view, standstill.
 - Arm features around release are unreliable: some arm swaps and wrong elbows survive cleaning,
   not all of them flagged. In 2D the follow-through can be faster than the pull, so peak wrist

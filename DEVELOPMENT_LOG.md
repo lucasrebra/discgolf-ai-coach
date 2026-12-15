@@ -366,3 +366,23 @@ release found on 8, within 67 ms on 7 of them.
 Limits: one real clip needed the switch. Two people throwing in the same video is only tested with synthetic bodies.
 Handedness errors are not detected.
 Cost: pose on `waco_rh_b` (87 frames, 1080p) takes 22 s instead of 8 s. `pose.thrower.max_people: 1` switches it off.
+
+## 2026-12-15: Warning about a possibly wrong hand (config and schema 0.7.0)
+
+After the `teeoff_rh` mistake, `segment` also runs the segmenter as if the other hand threw. If that sequence scores at
+least 7 and beats the given hand by 1 or more (or the given hand finds no throw), it prints `handedness_doubtful` and
+stores both scores in `predicted_events.json::handedness_check`. The given hand is always the one used.
+
+Comparing how far each wrist moves was tried first and points to the wrong arm on several clips.
+Thresholds were set on the eleven development clips. The other nine were only looked at afterwards.
+Each clip was tried with the correct hand and with the wrong one:
+
+| Clips | Wrong hands caught | False alarms with the correct hand |
+|---|---|---|
+| Development | 5 of 11 | 0 of 11 |
+| Held out | 5 of 9 | 1 of 9 |
+
+- The false alarm is `librarians_rh_b`, which ends too soon after the release and gives no events with the correct hand.
+  The rule was not changed because of it.
+- About half of the wrong hands pass unnoticed: the other arm also swings and the scores are then close.
+- Correct hands are judged by eye, by an AI.

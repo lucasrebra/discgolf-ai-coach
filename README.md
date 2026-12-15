@@ -179,7 +179,8 @@ python app.py verify --output outputs/throw_0001
   0.1 s of the label on eight and not found on two. An AI made those labels; there are no human labels yet.
 - **Other people in view.** The engine measures the person whose arms move most. It warns when it had to
   switch to them or when two people move alike, but it does not recognise a throw: check `annotated_video.mp4`.
-- **A wrong `--handedness` is not detected.** It gives wrong or missing events.
+- **A wrong `--handedness` gives wrong or missing events and is only sometimes noticed.** The warning
+  `handedness_doubtful` caught about half of the wrong hands in tests, and can be wrong itself. No warning does not mean the hand is right.
 - Keep recording after the release. A clip that ends right after it may give no events.
 - If the clip starts in the middle of the pull, a second arm stretch after the release can still be
   mistaken for the release.

@@ -124,6 +124,8 @@ class SegmentationConfig(StrictModel):
     quiet_activity_fraction: float = 0.1
     quiet_duration_s: float = 0.15
     min_detected_confidence: float = 0.4
+    other_hand_min_score: float = 7.0
+    other_hand_margin: float = 1.0
 
 
 class QualityConfig(StrictModel):
@@ -141,7 +143,7 @@ class QualityConfig(StrictModel):
 
 
 class ProcessingConfig(StrictModel):
-    config_version: str = "0.6.0"
+    config_version: str = "0.7.0"
     ingestion: IngestionConfig = Field(default_factory=IngestionConfig)
     quality: QualityConfig = Field(default_factory=QualityConfig)
     pose: PoseConfig = Field(default_factory=PoseConfig)

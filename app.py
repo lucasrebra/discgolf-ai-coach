@@ -216,8 +216,9 @@ def cmd_features(args: argparse.Namespace) -> int:
 
 
 def cmd_segment(args: argparse.Namespace) -> int:
-    from motion_engine.schemas import FeatureSet, FilteredPose, PredictedEvents, PredictedPhases
+    from motion_engine.schemas import FeatureSet, FilteredPose, NormalizedPose, PredictedEvents, PredictedPhases, RawPose
     from motion_engine.segmentation import HeuristicSegmenter
+    from motion_engine.segmentation.handedness import check_handedness
     from motion_engine.visualization import phase_captions, plot_timeline, write_overlay_video
 
     src = Path(args.output)
@@ -236,14 +237,19 @@ def cmd_segment(args: argparse.Namespace) -> int:
     meta = VideoMetadata.model_validate(info["video"])
 
     result = HeuristicSegmenter(cfg.segmentation).segment(features, context)
+    norm = NormalizedPose.model_validate(read_json(src / "normalized_pose.json"))
+    hand = check_handedness(RawPose.model_validate(read_json(src / "raw_pose.json")), context, result, cfg,
+                            norm.throw_direction if norm.throw_direction_source == "user" else None)
     common = dict(source_video_sha256=features.source_video_sha256, config_sha256=cfg.sha256(),
                   segmenter=result.segmenter, segmenter_version=result.segmenter_version,
                   failure_reason=result.failure_reason)
     # Serialise both before writing either: these files cannot be replaced afterwards.
-    events = PredictedEvents(events=result.events, debug=result.debug, **common).model_dump(mode="json")
+    events = PredictedEvents(events=result.events, debug=result.debug, handedness_check=hand, **common).model_dump(mode="json")
     phases = PredictedPhases(phases=result.phases, **common).model_dump(mode="json")
     write_json(out / "predicted_events.json", events)
     write_json(out / "predicted_phases.json", phases)
+    if hand and hand.doubtful:
+        print(f"  [WARNING] handedness_doubtful: {hand.message}")
     if result.failure_reason:
         print(f"{context.throw_id}: could not segment: {result.failure_reason}", file=sys.stderr)
         return 1
@@ -314,6 +320,8 @@ def cmd_signature(args: argparse.Namespace) -> int:
 def cmd_analyze(args: argparse.Namespace) -> int:
     import time
 
+    from motion_engine.schemas import PredictedEvents
+
     out = Path(args.output)
     # Every step keeps its own guards; a fresh directory means none of them can meet older results.
     if out.exists() and any(out.iterdir()):
@@ -335,6 +343,9 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     print(f"\nfinished: {out}/")
     for w in QualityReport.model_validate(read_json(out / "quality_report.json")).warnings:
         print(f"  [{w.severity.value.upper()}] {w.code}: {w.message}")
+    hand = PredictedEvents.model_validate(read_json(out / "predicted_events.json")).handedness_check
+    if hand and hand.doubtful:
+        print(f"  [WARNING] handedness_doubtful: {hand.message}")
     if segmented:
         print("  no events or phases could be estimated; everything else was written")
         if read_json(out / "normalized_pose.json")["throw_direction"] == "unknown":

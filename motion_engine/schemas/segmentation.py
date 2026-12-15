@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 from pydantic import Field, model_validator
 
-from .common import SCHEMA_VERSION, DetectionStatus, MeasurementKind, StrictModel
+from .common import SCHEMA_VERSION, DetectionStatus, Handedness, MeasurementKind, StrictModel
 
 
 class PhaseName(str, Enum):
@@ -116,11 +116,27 @@ class _Prediction(StrictModel):
     failure_reason: Optional[str] = None
 
 
+class HandednessCheck(StrictModel):
+    """How well the event sequence fits each hand (uncalibrated scores; None: no throw found with that hand)."""
+
+    given: Handedness
+    score_given: Optional[float]
+    score_other: Optional[float]
+    doubtful: bool = Field(description="the other hand fits clearly better; a hint, the given hand was used anyway")
+
+    @property
+    def message(self) -> str:
+        other = "left" if self.given == Handedness.RIGHT else "right"
+        return (f"this may be a {other}-handed throw, but it was analysed as {self.given.value}-handed. Check the "
+                f"video; if so, analyse it again into a new directory with --handedness {other}")
+
+
 class PredictedEvents(_Prediction):
     """predicted_events.json. Written once; corrections go to manual_annotations.json."""
 
     events: list[Event]
     debug: dict[str, Any] = Field(default_factory=dict)
+    handedness_check: Optional[HandednessCheck] = None
 
 
 class PredictedPhases(_Prediction):
