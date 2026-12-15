@@ -15,8 +15,8 @@ from .common import (
     ThrowType,
     ValidityStatus,
 )
-from .features import FeatureSeries, FeatureSpec, ScalarFeature
-from .pose import LANDMARK_INDEX, LANDMARK_NAMES, N_LANDMARKS, PoseSequence, RawPose
+from .features import FeatureSeries, FeatureSet, FeatureSpec, ScalarFeature
+from .pose import LANDMARK_INDEX, LANDMARK_NAMES, N_LANDMARKS, FilteredPose, NormalizedPose, PoseCorrection, PoseSequence, RawPose
 from .provenance import Provenance, RecordingConditions, ThrowContext
 from .quality import BlurStats, QualityReport, QualityWarning
 from .segmentation import (

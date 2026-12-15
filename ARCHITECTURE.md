@@ -1,7 +1,7 @@
 # Architecture: Motion Understanding Engine
 
-Status: **Stages 1 and 2 implemented** (foundation, video ingestion, raw pose,
-recording and pose quality, skeleton overlay). Sections marked *(planned)* describe the design that later
+Status: **Stages 1 to 3 implemented** (foundation, video ingestion, raw pose,
+quality checks, cleaning, filtering, normalization, features, plots). Sections marked *(planned)* describe the design that later
 stages implement. Update them as they are built.
 
 ## 1. Principles that shape the design
@@ -27,12 +27,12 @@ video file (referenced by path + sha256, never copied)
   │
   ├─ pose.MediaPipeEstimator ───────► PoseSequence raw               (raw_pose.json)
   ├─ pose.assess_pose_quality ──────► QualityReport[video,pose]      (quality_report.json)
-  ├─ pose.temporal_filtering ───────► PoseSequence filtered + flags  (filtered_pose.json)       (planned, Stage 3)
-  ├─ pose.normalization ────────────► global + body-relative coords  (normalized_pose.json)     (planned, Stage 3)
-  ├─ biomechanics.features ─────────► FeatureSeries[]                (features.csv)             (planned, Stage 3)
+  ├─ pose.process_pose ─────────────► FilteredPose + validity        (filtered_pose.json)
+  ├─ pose.normalization ────────────► global + body-relative coords  (normalized_pose.json)
+  ├─ biomechanics.features ─────────► FeatureSeries[]                (features.json, features.csv)
   ├─ segmentation.HeuristicSegmenter► SegmentationResult             (predicted_*.json)         (planned, Stage 4)
   ├─ signature ─────────────────────► MotionSignature                (motion_signature.json)    (planned, Stage 5)
-  └─ visualization ─────────────────► annotated_video.mp4 (done); plots/, timeline.png          (planned, Stages 3–4)
+  └─ visualization ─────────────────► annotated_video.mp4, filtered_video.mp4, plots/features.png; timeline.png (planned, Stage 4)
 
 annotation tool (Streamlit) ── reads predictions, writes ONLY manual_annotations.json         (planned, Stage 5)
 evaluation ── compares predictions vs manual annotations across a dataset                     (planned, Stage 5)
@@ -42,19 +42,19 @@ evaluation ── compares predictions vs manual annotations across a dataset   
 
 | Module | Responsibility | Status |
 |---|---|---|
-| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.2.0) |
+| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.3.0) |
 | `motion_engine/config.py` | Typed config, YAML layering, SHA-256 for provenance | done |
 | `motion_engine/io.py` | Atomic JSON writes, environment capture | done |
 | `motion_engine/video_processing/video_metadata.py` | ffprobe probing, PTS timeline, rotation, VFR stats | done |
 | `motion_engine/video_processing/video_loader.py` | Upright frames with timestamps; decode-count check | done |
 | `motion_engine/video_processing/quality_assessment.py` | FPS, VFR, dropped frames, resolution, duration, blur indicator | done (video part) |
-| `motion_engine/pose/` | `PoseEstimator` ABC, MediaPipe implementation, pose-quality checks, latency benchmark; filtering and normalization planned | partial |
-| `motion_engine/biomechanics/` | Angles, orientation proxies, trajectories, velocities, feature registry | planned |
+| `motion_engine/pose/` | `PoseEstimator` ABC, MediaPipe implementation, pose-quality checks, latency benchmark, cleaning, filtering, normalization | done |
+| `motion_engine/biomechanics/` | Feature series: wrist position and speed, 2D joint angles, rotation proxies, trunk lean | done (first set) |
 | `motion_engine/segmentation/` | Candidate detectors, temporal constraints, confidence, phases | planned |
-| `motion_engine/visualization/` | Skeleton overlay; timeline and plots planned | partial |
+| `motion_engine/visualization/` | Skeleton overlay, feature plots; timeline planned | partial |
 | `motion_engine/annotation/` | Streamlit annotation app | planned |
 | `motion_engine/evaluation/` | Event/phase metrics with tolerances | planned |
-| `app.py` | CLI: `ingest`, `pose`, `benchmark` now; `analyze`, `annotate`, `evaluate` later | partial |
+| `app.py` | CLI: `ingest`, `pose`, `features`, `benchmark` now; `analyze`, `annotate`, `evaluate` later | partial |
 
 ## 4. Temporal model
 
@@ -70,7 +70,7 @@ evaluation ── compares predictions vs manual annotations across a dataset   
   delivered upright, either by the OpenCV backend (if it reports auto-orientation) or
   manually. A shape assertion guards both paths.
 
-## 5. Coordinate systems *(planned for Stages 2–3; documented now to fix the contract)*
+## 5. Coordinate systems
 
 | Name | Definition | Use | Kind |
 |---|---|---|---|
@@ -90,6 +90,12 @@ Design decisions:
   `non_throwing_wrist`, `plant_foot`, …). For a backhand, the throwing side is the
   handedness side (RHBH: right arm, right plant foot). It also mirrors x so the throw
   goes toward +x. The original labels are always kept.
+- **Throw direction** is given by the user or estimated from which foot leads around peak
+  wrist speed. This assumes backhand geometry (throwing side towards the target). If the vote
+  is unclear it stays `unknown` and forward-signed features are not produced.
+- **Cleaning before filtering** (`pose/cleaning.py`): label swaps, single-frame spikes and
+  implausibly fast steps. Each change is a `PoseCorrection` in `filtered_pose.json`. Nothing is
+  differentiated or smoothed across an implausible step.
 - Normalization does **not** remove perspective distortion. Oblique views shorten
   segments non-uniformly, so features from different camera views are not directly comparable.
 
@@ -156,7 +162,7 @@ HMMs, change-point detection or learned models implement the same interface.
 |---|---|
 | 2D side view cannot measure axial rotation | proxies are labelled `proxy`; world-z estimates labelled `estimated`; no metric claims |
 | Motion blur and pose dropouts around release (fastest segment) | quality warnings; gaps flagged, not reconstructed beyond `max_gap_s`; recommend ≥60 FPS and fast shutter |
-| MediaPipe left/right swaps on the far side of the body (side view) | suspected swaps reported via temporal consistency (misses some); correction planned for Stage 3; per-landmark confidence |
+| MediaPipe left/right swaps on the far side of the body (side view) | arms and legs relabelled separately over the whole clip to minimise motion; changes recorded and flagged; some swaps survive |
 | Disc release is unobservable without disc tracking | release is always `estimated` with an explicit window |
 | Heuristic thresholds tuned on few videos overfit | config-driven; evaluation framework; report "unvalidated" until annotations exist |
 | VFR phone video with frame-rate drops | per-frame PTS; dropped-frame warning. *(Improvement: warn on the minimum local FPS, not only the average)* |

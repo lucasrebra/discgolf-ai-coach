@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Optional
 
 from pydantic import Field, model_validator
 
-from .common import MeasurementKind, StrictModel, ValidityStatus
+from .common import SCHEMA_VERSION, MeasurementKind, StrictModel, ValidityStatus
 
 
 class FeatureSpec(StrictModel):
     name: str                         # e.g. "throwing_elbow_flexion"
-    unit: str                         # "deg", "deg/s", "body_lengths", "body_lengths/s", "px", "s"
+    unit: str                         # "deg", "torso_lengths", "torso_lengths/s"
     coordinate_system: str            # e.g. "image_2d", "body_relative_2d", "world_estimated"
     kind: MeasurementKind
     required_landmarks: list[str]
@@ -46,3 +47,13 @@ class ScalarFeature(StrictModel):
     source_series: Optional[str] = None
     phase: Optional[str] = None
     validity: ValidityStatus = ValidityStatus.VALID
+
+
+class FeatureSet(StrictModel):
+    """All feature series of one throw (features.json)."""
+
+    schema_version: str = SCHEMA_VERSION
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    source_video_sha256: str
+    config_sha256: str
+    series: list[FeatureSeries]

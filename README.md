@@ -5,9 +5,9 @@ interpretable description of the movement: pose, biomechanical time series, and
 motion phases and events with explicit uncertainty. It runs locally on CPU with
 open-source components only.
 
-> **Status: Sprint 1, Stage 2 of 6.** Video ingestion, recording-quality checks, raw pose
-> estimation and the skeleton overlay work. Features, segmentation, annotation and evaluation
-> are not implemented yet. See `CLAUDE.md` for progress.
+> **Status: Sprint 1, Stage 3 of 6.** Video ingestion, quality checks, pose estimation,
+> filtering, feature time series and plots work. Segmentation into phases, annotation and
+> evaluation are not implemented yet. See `CLAUDE.md` for progress.
 >
 > The engine measures movement; it does **not** judge technique. Nothing it outputs
 > has been validated against ground-truth biomechanics.
@@ -68,6 +68,25 @@ Uses the configuration recorded at ingest and adds:
 
 Choose the model (`lite`, `full`, `heavy`) with `pose.model` in a YAML file passed to `ingest --config`.
 
+### `features`: cleaned pose, time series, plots
+
+```bash
+python app.py features --output outputs/throw_0001   # add --throw-direction left|right if needed
+```
+
+| File | Contents |
+|---|---|
+| `plots/features.png` | film strip and main series. Grey bands = low confidence, filled or missing |
+| `filtered_video.mp4` | overlay of the cleaned skeleton |
+| `features.csv` | one row per frame: each feature and its validity |
+| `features.json` | the same series with units, kind (observed / estimated / proxy) and caveats |
+| `filtered_pose.json` | cleaned and smoothed landmarks, validity flags and the list of corrections |
+| `normalized_pose.json` | torso-scaled coordinates, throw direction towards +x |
+| `features_config.yaml` | the configuration used by this step |
+
+These files are derived and are replaced when the command runs again. Lengths are in torso
+lengths, not metres. Handedness must be given at `ingest` to get `throwing_*` series.
+
 ### `benchmark`: pose latency
 
 ```bash
@@ -89,7 +108,9 @@ python app.py benchmark --video datasets/raw/example.mp4 --output outputs/benchm
 ## Limitations (current)
 
 - Raw pose is unreliable around release: on the development clips, wrists are misplaced and
-  left/right labels swap. The quality report flags only some of these frames.
+  left/right labels swap. Cleaning repairs or flags many of these frames, not all.
+- Angles are 2D projections. An elbow angle near 0° usually means the forearm points at the
+  camera or the tracker is wrong, not a fully bent arm.
 - The blur indicator is scene-dependent and its threshold is not yet tuned.
 - One throw per video is assumed.
 

@@ -7,11 +7,11 @@ for a coordinate at the image origin.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import Field, model_validator
 
-from .common import SCHEMA_VERSION, StrictModel
+from .common import SCHEMA_VERSION, StrictModel, ValidityStatus
 
 # MediaPipe Pose Landmarker topology (33 landmarks). Index = position in list.
 LANDMARK_NAMES: tuple[str, ...] = (
@@ -94,3 +94,47 @@ class RawPose(StrictModel):
             if getattr(self.image, name) != getattr(self.world, name):
                 raise ValueError(f"image and world sequences disagree on {name}")
         return self
+
+
+class PoseCorrection(StrictModel):
+    """One change made to the raw track. Corrections are heuristic guesses, not facts."""
+
+    kind: Literal["swap_corrected", "spike_removed", "implausible_step"]
+    landmarks: list[str]
+    frame_range: tuple[int, int]  # inclusive; for implausible_step: the frames on each side
+
+
+class FilteredPose(StrictModel):
+    """Cleaned and smoothed copy of RawPose (filtered_pose.json). The raw file is untouched."""
+
+    schema_version: str = SCHEMA_VERSION
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    source_video_sha256: str
+    config_sha256: str
+    filter_method: str
+    image: PoseSequence
+    world: PoseSequence
+    validity: list[list[ValidityStatus]]  # [F][L], shared by image and world
+    corrections: list[PoseCorrection] = Field(default_factory=list)
+
+
+class NormalizedPose(StrictModel):
+    """Scaled 2D coordinates in torso lengths, y down (normalized_pose.json).
+
+    If ``mirrored`` is None the throw direction is unknown and x keeps the image direction.
+    """
+
+    schema_version: str = SCHEMA_VERSION
+    source_video_sha256: str
+    config_sha256: str
+    torso_length_px: float
+    throw_direction: Literal["image_left", "image_right", "unknown"]
+    throw_direction_source: Literal["user", "estimated_from_stance", "none"]
+    throw_direction_agreement: Optional[float] = None
+    mirrored: Optional[bool] = None
+    throwing_side: Literal["left", "right", "unknown"]
+    reference_frame: int = Field(description="frame whose pelvis is the origin of global_body_scaled")
+    landmark_names: list[str]
+    timestamps_s: list[float]
+    global_body_scaled: list[list[Vec]]  # [F][L] -> [x, y]; assumes a static camera
+    body_relative: list[list[Vec]]       # [F][L] -> [x, y], origin at the pelvis midpoint

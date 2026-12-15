@@ -1,8 +1,10 @@
 from .estimator import FramePose, PoseEstimator, run_pose_estimation
 from .mediapipe_estimator import MediaPipeEstimator, default_model_path
+from .normalization import normalize
 from .pose_quality import assess_pose_quality
+from .processing import PoseTrack, process_pose
 
 __all__ = [
-    "FramePose", "MediaPipeEstimator", "PoseEstimator", "assess_pose_quality",
-    "default_model_path", "run_pose_estimation",
+    "FramePose", "MediaPipeEstimator", "PoseEstimator", "PoseTrack", "assess_pose_quality",
+    "default_model_path", "normalize", "process_pose", "run_pose_estimation",
 ]

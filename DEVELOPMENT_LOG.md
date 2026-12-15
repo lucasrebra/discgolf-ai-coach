@@ -110,3 +110,38 @@ Detection rate is not accuracy. Accuracy was not measured.
 
 ### Next (Stage 3)
 Handle swaps and outliers explicitly (flagged, raw untouched), then filtering, normalization, features and plots.
+
+## 2026-12-15: Stage 3: Cleaning, filtering, normalization, features, plots
+
+### Implemented
+- Cleaning: left/right relabelling (arms and legs separately), single-frame spikes, implausible steps.
+- Zero-phase filters on real timestamps: none, moving average, Savitzky-Golay (default), One Euro.
+- Normalization with a fixed torso scale, throw direction estimate and mirroring.
+- Feature series with validity and confidence, `features` command, overview plot, filtered overlay.
+- `SCHEMA_VERSION` and `config_version` 0.3.0. 21 new tests (61 in total, all pass).
+
+### Decisions
+- Relabelling uses a shortest path over the whole clip. Frame-to-frame comparison confuses a fast
+  real turn (`gaithersburg_lh`, frames 19-20) with a swap.
+- `features` has its own config and may be re-run, because its outputs are derived. `raw_pose.json`
+  was checked to be byte-identical before and after.
+- After an implausible wrist step both arms are low confidence for 0.3 s.
+- A first direction estimate used the widest stances of the whole clip and failed on two clips,
+  because the rear foot steps past after the throw. It now looks only around peak wrist speed.
+
+### Results on the development clips (checked by eye, no ground truth)
+- `delaveaga_rh_xstep`: arm swap at 33-34 and leg swaps at 55 and 58-61 repaired. The wrist jump
+  at 53-54 is flagged. The arms are still exchanged around 56-59, inside the flagged interval.
+- `gaithersburg_lh`: wrist spike at 23 removed. The real turn is kept.
+- `gaithersburg_rh_rear`: leg spike at 10 removed.
+- Estimated direction is image-left in all three, which agrees with the videos.
+
+### Limitations
+- Thresholds were set while looking at these same three clips, so this is not a validation.
+- `gaithersburg_lh` shows an elbow angle near 0 degrees at 0.70 s that is not flagged.
+- In 2D the highest wrist speed can fall in the follow-through (`gaithersburg_lh`), not the pull.
+- Savitzky-Golay lowers speed peaks, and 30 FPS undersamples them. Do not quote peak values.
+- Camera pan is removed only from pelvis-relative features.
+
+### Next (Stage 4)
+Candidate events, ordering constraints, phases, confidence, timeline plot.

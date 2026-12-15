@@ -41,7 +41,7 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
 - [x] Stage 1: foundation (env, schemas, config, video ingestion, video-level quality, `ingest` CLI)
 - [x] Stage 2: pose (PoseEstimator ABC, MediaPipe VIDEO mode, raw_pose.json, skeleton overlay,
       pose-quality checks, benchmark command)
-- [ ] Stage 3: filtering (none / moving average / Savitzky–Golay / One Euro; zero-phase; gap
+- [x] Stage 3: cleaning, filtering (none / moving average / Savitzky–Golay / One Euro; zero-phase; gap
       flags), normalization (§5), features, plots
 - [ ] Stage 4: candidate events → constraint resolution → phases; confidence; timeline plot
 - [ ] Stage 5: Motion Signature, Streamlit annotation, evaluation metrics, reproducibility check
@@ -50,8 +50,10 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
 ## Pending / known gaps
 - `datasets/raw/` (gitignored) has 3 public 30 FPS clips for development only; see its SOURCES.md.
   Still needed: own throws at 60+ FPS, static camera, true side view, standstill.
-- Raw pose has real left/right swaps and wrong wrists around release. Stage 3 must handle them
-  before computing arm features. Swap detection misses some cases.
-- Pose-quality thresholds are untuned placeholders.
+- Arm features around release are unreliable: some arm swaps and wrong elbows survive cleaning,
+  not all of them flagged. Stage 4 must use validity and must not assume peak wrist speed
+  happens before release (in 2D the follow-through can be faster).
+- Pose-quality and cleaning thresholds are untuned; they were set while looking at 3 clips.
+- `global_body_scaled` assumes a static camera. Camera motion is neither measured nor detected.
 - Quality FPS check uses average FPS. Add minimum local FPS for VFR clips.
 - Blur threshold (50 at 640 px width) is an untuned placeholder.

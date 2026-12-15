@@ -1,6 +1,6 @@
 # Processing configuration. Every output stores a copy plus its SHA-256.
 # Bump config_version when defaults change in a way that affects results.
-config_version: "0.2.0"
+config_version: "0.3.0"
 
 ingestion:
   # Frame intervals whose coefficient of variation exceeds this are treated as VFR.
@@ -40,3 +40,37 @@ pose:
   min_pose_detection_confidence: 0.5
   min_pose_presence_confidence: 0.5
   min_tracking_confidence: 0.5
+
+# Removal of tracker errors before filtering. Untuned: set by inspecting three 30 FPS clips.
+# Distances are in torso lengths relative to the pelvis.
+cleaning:
+  correct_swaps: true
+  # Arms and legs are relabelled separately to minimise total motion. This cost per second of
+  # exchanged labels keeps the tracker's own labels unless the evidence is strong.
+  swapped_label_cost_per_s: 1.5
+  spike_min_deviation: 0.35     # single-frame excursion beyond what the neighbours allow
+  max_landmark_speed: 45.0      # torso lengths/s; faster steps are not differentiated
+  doubt_after_wrist_step_s: 0.3 # after such a wrist step both arms are low confidence this long
+  max_pair_interval_s: 0.1
+  low_visibility: 0.5
+
+filtering:
+  method: savgol                # none | moving_average | savgol | one_euro (all zero-phase)
+  max_gap_s: 0.1                # longer gaps stay empty; shorter ones are filled and flagged
+  window_s: 0.12
+  min_window_samples: 5         # widens the window at low frame rates
+  polyorder: 2
+  one_euro_min_cutoff_hz: 2.0
+  one_euro_beta: 1.0            # per (torso length/s)
+
+normalization:
+  # Throw direction: side on which the throwing-side foot leads
+  # around the peak speed of the throwing wrist.
+  direction_window_s: 0.2
+  min_stance_width: 0.25        # torso lengths; narrower stances do not vote
+  min_direction_agreement: 0.75
+
+features:
+  # Joint angles are low confidence when a limb segment looks shorter than this (torso lengths):
+  # it points towards the camera and its apparent direction is mostly noise.
+  min_segment_length: 0.2

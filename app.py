@@ -4,6 +4,7 @@
 Commands available so far (see README.md):
   ingest     Probe a video, extract metadata/timestamps and assess recording quality.
   pose       Estimate raw pose for an ingested throw, check it and draw an overlay video.
+  features   Clean, filter and normalize the raw pose; compute feature series and plots.
   benchmark  Measure pose latency of the available models on a video.
 """
 
@@ -146,6 +147,69 @@ def cmd_pose(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_features(args: argparse.Namespace) -> int:
+    from motion_engine.biomechanics import compute_features, features_table
+    from motion_engine.pose import normalize, process_pose
+    from motion_engine.schemas import FeatureSet, RawPose
+    from motion_engine.visualization import plot_features, write_overlay_video
+
+    out = Path(args.output)
+    if not (out / "raw_pose.json").is_file():
+        raise CommandError(f"{out} has no raw_pose.json; run pose first")
+    # These outputs are derived and can be recomputed, so this step has its own config.
+    cfg = load_config(args.config)
+    info = read_json(out / "metadata.json")
+    context = ThrowContext.model_validate(info["context"])
+    meta = VideoMetadata.model_validate(info["video"])
+    raw = RawPose.model_validate(read_json(out / "raw_pose.json"))
+    direction = f"image_{args.throw_direction}" if args.throw_direction else None
+    if not any(raw.image.detected):
+        raise CommandError("no person was detected in this video; there is nothing to measure")
+
+    def run(c):
+        filtered, track = process_pose(raw, c)
+        norm, body = normalize(track, context.handedness, context.throw_type, raw.source_video_sha256, c, direction)
+        return filtered, norm, compute_features(track, norm, body, c.features)
+
+    try:
+        filtered, norm, series = run(cfg)
+        # Same maths on the untouched track, only to draw it behind the filtered curves.
+        untouched = cfg.model_copy(deep=True)
+        untouched.filtering.method, untouched.filtering.max_gap_s = "none", 0.0
+        untouched.cleaning.correct_swaps = False
+        untouched.cleaning.spike_min_deviation = untouched.cleaning.max_landmark_speed = 1e9
+        direction = norm.throw_direction
+        _, _, raw_series = run(untouched)
+    except ValueError as e:
+        raise CommandError(str(e)) from e
+
+    write_json(out / "filtered_pose.json", filtered, compact=True)
+    write_json(out / "normalized_pose.json", norm, compact=True)
+    write_json(out / "features.json", FeatureSet(source_video_sha256=raw.source_video_sha256,
+                                                  config_sha256=cfg.sha256(), series=series), compact=True)
+    write_text_atomic(out / "features.csv", features_table(series).to_csv(index=False))
+    write_text_atomic(out / "features_config.yaml", cfg.to_yaml())
+
+    reader = None
+    if Path(meta.path).is_file() and probe_video(meta.path)[0].sha256 == raw.source_video_sha256:
+        timeline = FrameTimeline.model_validate(read_json(out / "frame_timeline.json"))
+        reader = VideoReader(meta.path, meta, timeline, cfg.ingestion.frame_count_tolerance)
+    else:
+        print(f"  source video missing or changed ({meta.path}); no video output", file=sys.stderr)
+    plot_features(series, out / "plots" / "features.png", context.throw_id, reader, filtered.image, raw_series)
+    if reader is not None:
+        write_overlay_video(reader, filtered.image, out / "filtered_video.mp4", cfg.cleaning.low_visibility)
+
+    print(f"{context.throw_id}: throwing side {norm.throwing_side}, direction {norm.throw_direction} "
+          f"({norm.throw_direction_source}), filter {filtered.filter_method}")
+    for c in filtered.corrections:
+        a, b = c.frame_range
+        what = c.landmarks[0] if len(c.landmarks) == 1 else ("legs" if "left_hip" in c.landmarks else "arms")
+        print(f"  {c.kind}: {what}, frame {a}" + (f"-{b}" if b != a else ""))
+    print(f"wrote {out}/")
+    return 0
+
+
 def cmd_benchmark(args: argparse.Namespace) -> int:
     from motion_engine.pose.benchmark import benchmark_model
 
@@ -190,6 +254,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--output", required=True, type=Path, help="directory previously written by ingest")
     p.add_argument("--no-overlay", action="store_true", help="skip annotated_video.mp4")
     p.set_defaults(func=cmd_pose)
+
+    p = sub.add_parser("features", help="filter and normalize raw pose, compute features and plots")
+    p.add_argument("--output", required=True, type=Path, help="directory that contains raw_pose.json")
+    p.add_argument("--config", type=Path, help="YAML overriding configs/default.yaml")
+    p.add_argument("--throw-direction", choices=["left", "right"],
+                   help="image side the throw goes to (estimated from the stance if omitted)")
+    p.set_defaults(func=cmd_features)
 
     p = sub.add_parser("benchmark", help="measure pose latency on a video")
     p.add_argument("--video", required=True, type=Path)

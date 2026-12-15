@@ -49,6 +49,38 @@ class PoseConfig(StrictModel):
     min_tracking_confidence: float = 0.5
 
 
+class CleaningConfig(StrictModel):
+    """Heuristic, untuned. Distances in torso lengths, relative to the pelvis."""
+
+    correct_swaps: bool = True
+    swapped_label_cost_per_s: float = 1.5
+    spike_min_deviation: float = 0.35
+    max_landmark_speed: float = 45.0
+    doubt_after_wrist_step_s: float = 0.3
+    max_pair_interval_s: float = 0.1
+    low_visibility: float = 0.5
+
+
+class FilterConfig(StrictModel):
+    method: Literal["none", "moving_average", "savgol", "one_euro"] = "savgol"
+    max_gap_s: float = 0.1
+    window_s: float = 0.12
+    min_window_samples: int = 5
+    polyorder: int = 2
+    one_euro_min_cutoff_hz: float = 2.0
+    one_euro_beta: float = 1.0
+
+
+class FeatureConfig(StrictModel):
+    min_segment_length: float = 0.2
+
+
+class NormalizationConfig(StrictModel):
+    direction_window_s: float = 0.2
+    min_stance_width: float = 0.25
+    min_direction_agreement: float = 0.75
+
+
 class QualityConfig(StrictModel):
     min_fps_critical: float = 24.0
     min_fps_recommended: float = 60.0
@@ -60,10 +92,14 @@ class QualityConfig(StrictModel):
 
 
 class ProcessingConfig(StrictModel):
-    config_version: str = "0.2.0"
+    config_version: str = "0.3.0"
     ingestion: IngestionConfig = Field(default_factory=IngestionConfig)
     quality: QualityConfig = Field(default_factory=QualityConfig)
     pose: PoseConfig = Field(default_factory=PoseConfig)
+    cleaning: CleaningConfig = Field(default_factory=CleaningConfig)
+    filtering: FilterConfig = Field(default_factory=FilterConfig)
+    normalization: NormalizationConfig = Field(default_factory=NormalizationConfig)
+    features: FeatureConfig = Field(default_factory=FeatureConfig)
 
     def sha256(self) -> str:
         canonical = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
