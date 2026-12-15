@@ -39,7 +39,7 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
 
 ## Sprint 1 stages
 - [x] Stage 1: foundation (env, schemas, config, video ingestion, video-level quality, `ingest` CLI)
-- [ ] Stage 2: pose (PoseEstimator ABC, MediaPipe VIDEO mode, raw_pose.json, skeleton overlay,
+- [x] Stage 2: pose (PoseEstimator ABC, MediaPipe VIDEO mode, raw_pose.json, skeleton overlay,
       pose-quality checks, benchmark command)
 - [ ] Stage 3: filtering (none / moving average / Savitzky–Golay / One Euro; zero-phase; gap
       flags), normalization (§5), features, plots
@@ -48,7 +48,10 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
 - [ ] Stage 6: `analyze` end to end, docs, acceptance-criteria review
 
 ## Pending / known gaps
-- No real disc golf video in the repo yet. Stage 2+ needs real throws (60 FPS preferred,
-  side and oblique, RH and LH, standstill and X-step) in `datasets/raw/`.
+- `datasets/raw/` (gitignored) has 3 public 30 FPS clips for development only; see its SOURCES.md.
+  Still needed: own throws at 60+ FPS, static camera, true side view, standstill.
+- Raw pose has real left/right swaps and wrong wrists around release. Stage 3 must handle them
+  before computing arm features. Swap detection misses some cases.
+- Pose-quality thresholds are untuned placeholders.
 - Quality FPS check uses average FPS. Add minimum local FPS for VFR clips.
 - Blur threshold (50 at 640 px width) is an untuned placeholder.

@@ -1,7 +1,7 @@
 # Architecture: Motion Understanding Engine
 
-Status: **Stage 1 implemented** (foundation: schemas, config, video ingestion,
-video-level quality). Sections marked *(planned)* describe the design that later
+Status: **Stages 1 and 2 implemented** (foundation, video ingestion, raw pose,
+recording and pose quality, skeleton overlay). Sections marked *(planned)* describe the design that later
 stages implement. Update them as they are built.
 
 ## 1. Principles that shape the design
@@ -25,14 +25,14 @@ video file (referenced by path + sha256, never copied)
   ├─ video_processing.probe_video ──► VideoMetadata, FrameTimeline   (metadata.json, frame_timeline.json)
   ├─ video_processing.quality ──────► QualityReport[video]           (quality_report.json)
   │
-  ├─ pose.MediaPipeEstimator ───────► PoseSequence raw               (raw_pose.json)            (planned, Stage 2)
-  ├─ quality.assess_pose_quality ───► QualityReport[video,pose]                                  (planned, Stage 2)
+  ├─ pose.MediaPipeEstimator ───────► PoseSequence raw               (raw_pose.json)
+  ├─ pose.assess_pose_quality ──────► QualityReport[video,pose]      (quality_report.json)
   ├─ pose.temporal_filtering ───────► PoseSequence filtered + flags  (filtered_pose.json)       (planned, Stage 3)
   ├─ pose.normalization ────────────► global + body-relative coords  (normalized_pose.json)     (planned, Stage 3)
   ├─ biomechanics.features ─────────► FeatureSeries[]                (features.csv)             (planned, Stage 3)
   ├─ segmentation.HeuristicSegmenter► SegmentationResult             (predicted_*.json)         (planned, Stage 4)
   ├─ signature ─────────────────────► MotionSignature                (motion_signature.json)    (planned, Stage 5)
-  └─ visualization ─────────────────► annotated_video.mp4, plots/, timeline.png                 (planned, Stages 2–4)
+  └─ visualization ─────────────────► annotated_video.mp4 (done); plots/, timeline.png          (planned, Stages 3–4)
 
 annotation tool (Streamlit) ── reads predictions, writes ONLY manual_annotations.json         (planned, Stage 5)
 evaluation ── compares predictions vs manual annotations across a dataset                     (planned, Stage 5)
@@ -42,19 +42,19 @@ evaluation ── compares predictions vs manual annotations across a dataset   
 
 | Module | Responsibility | Status |
 |---|---|---|
-| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.1.0) |
+| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.2.0) |
 | `motion_engine/config.py` | Typed config, YAML layering, SHA-256 for provenance | done |
 | `motion_engine/io.py` | Atomic JSON writes, environment capture | done |
 | `motion_engine/video_processing/video_metadata.py` | ffprobe probing, PTS timeline, rotation, VFR stats | done |
 | `motion_engine/video_processing/video_loader.py` | Upright frames with timestamps; decode-count check | done |
 | `motion_engine/video_processing/quality_assessment.py` | FPS, VFR, dropped frames, resolution, duration, blur indicator | done (video part) |
-| `motion_engine/pose/` | `PoseEstimator` ABC, MediaPipe implementation, filtering, normalization | planned |
+| `motion_engine/pose/` | `PoseEstimator` ABC, MediaPipe implementation, pose-quality checks, latency benchmark; filtering and normalization planned | partial |
 | `motion_engine/biomechanics/` | Angles, orientation proxies, trajectories, velocities, feature registry | planned |
 | `motion_engine/segmentation/` | Candidate detectors, temporal constraints, confidence, phases | planned |
-| `motion_engine/visualization/` | Skeleton overlay, timeline, plots | planned |
+| `motion_engine/visualization/` | Skeleton overlay; timeline and plots planned | partial |
 | `motion_engine/annotation/` | Streamlit annotation app | planned |
 | `motion_engine/evaluation/` | Event/phase metrics with tolerances | planned |
-| `app.py` | CLI: `ingest` now; `analyze`, `annotate`, `evaluate`, `benchmark` later | partial |
+| `app.py` | CLI: `ingest`, `pose`, `benchmark` now; `analyze`, `annotate`, `evaluate` later | partial |
 
 ## 4. Temporal model
 
@@ -100,6 +100,7 @@ Design decisions:
   subtype, approach (standstill / x_step / run_up), recording conditions, provenance and consent.
   Unknown stays `unknown`/`null`.
 - `QualityReport`: typed warnings `{code, severity, message, value, threshold, frame_range}` plus blur stats and pose metrics.
+- `RawPose`: immutable estimator output: image and world `PoseSequence`, video/model/config SHA-256, undecoded frames.
 - `PoseSequence`: column-wise `[frame][landmark][xyz]`, visibility, presence, `detected[]`. Missing is `null`.
 - `FeatureSpec` / `FeatureSeries` / `ScalarFeature`: name, unit, coordinate system, kind
   (observed/estimated/proxy), required landmarks, per-sample confidence and validity.
@@ -155,7 +156,7 @@ HMMs, change-point detection or learned models implement the same interface.
 |---|---|
 | 2D side view cannot measure axial rotation | proxies are labelled `proxy`; world-z estimates labelled `estimated`; no metric claims |
 | Motion blur and pose dropouts around release (fastest segment) | quality warnings; gaps flagged, not reconstructed beyond `max_gap_s`; recommend ≥60 FPS and fast shutter |
-| MediaPipe left/right swaps on the far side of the body (side view) | planned swap detection via temporal consistency; per-landmark confidence |
+| MediaPipe left/right swaps on the far side of the body (side view) | suspected swaps reported via temporal consistency (misses some); correction planned for Stage 3; per-landmark confidence |
 | Disc release is unobservable without disc tracking | release is always `estimated` with an explicit window |
 | Heuristic thresholds tuned on few videos overfit | config-driven; evaluation framework; report "unvalidated" until annotations exist |
 | VFR phone video with frame-rate drops | per-frame PTS; dropped-frame warning. *(Improvement: warn on the minimum local FPS, not only the average)* |

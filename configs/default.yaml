@@ -1,6 +1,6 @@
 # Processing configuration. Every output stores a copy plus its SHA-256.
 # Bump config_version when defaults change in a way that affects results.
-config_version: "0.1.0"
+config_version: "0.2.0"
 
 ingestion:
   # Frame intervals whose coefficient of variation exceeds this are treated as VFR.
@@ -19,3 +19,24 @@ quality:
     n_samples: 30
     # Variance-of-Laplacian at analysis_width. Scene-dependent heuristic; tune on real data.
     low_sharpness_threshold: 50.0
+  # Pose-based checks. All values are untuned placeholders.
+  pose:
+    min_detection_rate: 0.9           # below: warning
+    critical_detection_rate: 0.5      # below: critical
+    max_detection_gap_s: 0.1
+    low_visibility: 0.5               # MediaPipe visibility below this counts as poorly visible
+    max_low_visibility_fraction: 0.2  # per landmark, over detected frames
+    max_out_of_frame_fraction: 0.05   # frames with any key landmark outside the image
+    min_body_height_px: 200.0         # median vertical extent of the key landmarks
+    # Suspected left/right swap: exchanging labels cuts the frame-to-frame displacement below
+    # this ratio, for pairs separated by at least this many torso lengths.
+    swap_cost_ratio: 0.5
+    swap_min_separation_torso: 0.25
+    max_pelvis_speed_torso_s: 20.0    # torso lengths per second; above: tracking jump suspected
+    max_pair_interval_s: 0.1          # frames further apart than this are not compared
+
+pose:
+  model: full                         # lite | full | heavy
+  min_pose_detection_confidence: 0.5
+  min_pose_presence_confidence: 0.5
+  min_tracking_confidence: 0.5

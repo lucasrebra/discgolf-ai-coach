@@ -2,7 +2,9 @@
 """Disc Golf AI Coach - Motion Understanding Engine CLI.
 
 Commands available so far (see README.md):
-  ingest   Probe a video, extract metadata/timestamps and assess recording quality.
+  ingest     Probe a video, extract metadata/timestamps and assess recording quality.
+  pose       Estimate raw pose for an ingested throw, check it and draw an overlay video.
+  benchmark  Measure pose latency of the available models on a video.
 """
 
 from __future__ import annotations
@@ -14,12 +16,17 @@ from pathlib import Path
 
 from motion_engine import __version__
 from motion_engine.config import load_config
-from motion_engine.io import environment_info, write_json, write_text_atomic
+from motion_engine.io import environment_info, read_json, write_json, write_text_atomic
 from motion_engine.schemas import (
-    SCHEMA_VERSION, Approach, CameraView, Handedness, ThrowContext, ThrowSubtype, ThrowType,
+    SCHEMA_VERSION, Approach, CameraView, FrameTimeline, Handedness, QualityReport, ThrowContext, ThrowSubtype,
+    ThrowType, VideoMetadata,
 )
 from motion_engine.schemas.provenance import Provenance, RecordingConditions
 from motion_engine.video_processing import VideoReader, assess_video_quality, measure_blur, probe_video
+
+
+class CommandError(Exception):
+    """Expected user-facing failure; printed without a traceback."""
 
 
 def _enum_choices(enum_cls) -> list[str]:
@@ -64,6 +71,8 @@ def build_context(args: argparse.Namespace, output: Path, sha256: str) -> ThrowC
 def cmd_ingest(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
     out = Path(args.output)
+    if (out / "raw_pose.json").exists():
+        raise CommandError(f"{out} already contains raw_pose.json; ingest into a new output directory")
     meta, timeline = probe_video(args.video, cfg.ingestion.vfr_interval_cv_threshold)
     reader = VideoReader(args.video, meta, timeline, cfg.ingestion.frame_count_tolerance)
     blur = None if args.skip_blur else measure_blur(reader, cfg.quality)
@@ -92,6 +101,77 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pose(args: argparse.Namespace) -> int:
+    from motion_engine.pose import MediaPipeEstimator, assess_pose_quality, run_pose_estimation
+    from motion_engine.visualization import write_overlay_video
+
+    out = Path(args.output)
+    if not (out / "metadata.json").is_file():
+        raise CommandError(f"{out} has no metadata.json; run ingest first")
+    if (out / "raw_pose.json").exists():
+        raise CommandError(f"{out / 'raw_pose.json'} already exists and is never overwritten; "
+                           "ingest into a new output directory")
+    info = read_json(out / "metadata.json")
+    # One config per throw: reuse the one recorded at ingest, and make sure it still means the same.
+    cfg = load_config(out / "processing_config.yaml")
+    if info["schema_version"] != SCHEMA_VERSION or info["config_sha256"] != cfg.sha256():
+        raise CommandError(f"{out} was ingested with another schema or config version; run ingest again")
+    recorded = VideoMetadata.model_validate(info["video"])
+    if not Path(recorded.path).is_file():
+        raise CommandError(f"source video not found: {recorded.path}")
+    meta, _ = probe_video(recorded.path, cfg.ingestion.vfr_interval_cv_threshold)
+    if meta.sha256 != recorded.sha256:
+        raise CommandError(f"{recorded.path} changed since ingest; run ingest again")
+    timeline = FrameTimeline.model_validate(read_json(out / "frame_timeline.json"))
+    report = QualityReport.model_validate(read_json(out / "quality_report.json"))
+
+    reader = VideoReader(recorded.path, recorded, timeline, cfg.ingestion.frame_count_tolerance)
+    try:
+        estimator = MediaPipeEstimator(cfg.pose)
+    except FileNotFoundError as e:
+        raise CommandError(str(e)) from e
+    with estimator:
+        raw = run_pose_estimation(reader, estimator, cfg.sha256())
+    quality = assess_pose_quality(report, raw, cfg.quality.pose)
+    write_json(out / "raw_pose.json", raw, compact=True)
+    write_json(out / "quality_report.json", quality)
+    if not args.no_overlay:
+        write_overlay_video(reader, raw.image, out / "annotated_video.mp4", cfg.quality.pose.low_visibility)
+
+    m = quality.pose_metrics
+    print(f"{recorded.file_name}: {raw.image.model_name}, pose in {m['n_detected']:.0f}/{m['n_frames']:.0f} frames")
+    for w in quality.warnings:
+        print(f"  [{w.severity.value.upper()}] {w.code}: {w.message}")
+    print(f"wrote {out}/")
+    return 0
+
+
+def cmd_benchmark(args: argparse.Namespace) -> int:
+    from motion_engine.pose.benchmark import benchmark_model
+
+    cfg = load_config(args.config)
+    meta, timeline = probe_video(args.video, cfg.ingestion.vfr_interval_cv_threshold)
+    reader = VideoReader(args.video, meta, timeline, cfg.ingestion.frame_count_tolerance)
+    results = []
+    print(f"{meta.file_name}: {meta.display_width}x{meta.display_height}, {meta.frame_count} frames")
+    for model in args.models:
+        try:
+            r = benchmark_model(reader, cfg.pose.model_copy(update={"model": model}), args.repeats)
+        except FileNotFoundError as e:
+            raise CommandError(str(e)) from e
+        results.append(r)
+        lat = r["latency_ms"]
+        print(f"  {model:5s} median {lat['median']:6.1f} ms  p95 {lat['p95']:6.1f} ms  "
+              f"{r['throughput_fps_including_decode']:5.1f} FPS incl. decode  detected {r['detection_rate']:.0%}")
+    if args.output:
+        write_json(args.output, {
+            "schema_version": SCHEMA_VERSION, "engine_version": __version__, "environment": environment_info(),
+            "config_sha256": cfg.sha256(), "video": meta.model_dump(mode="json"), "results": results,
+        })
+        print(f"wrote {args.output}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="app.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -106,10 +186,27 @@ def main(argv: list[str] | None = None) -> int:
     add_context_args(p)
     p.set_defaults(func=cmd_ingest)
 
+    p = sub.add_parser("pose", help="estimate raw pose for an ingested throw")
+    p.add_argument("--output", required=True, type=Path, help="directory previously written by ingest")
+    p.add_argument("--no-overlay", action="store_true", help="skip annotated_video.mp4")
+    p.set_defaults(func=cmd_pose)
+
+    p = sub.add_parser("benchmark", help="measure pose latency on a video")
+    p.add_argument("--video", required=True, type=Path)
+    p.add_argument("--models", nargs="+", choices=["lite", "full", "heavy"], default=["lite", "full", "heavy"])
+    p.add_argument("--repeats", type=int, default=3, help="full passes over the video per model")
+    p.add_argument("--config", type=Path, help="YAML overriding configs/default.yaml")
+    p.add_argument("--output", type=Path, help="write results to this JSON file")
+    p.set_defaults(func=cmd_benchmark)
+
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING,
                         format="%(levelname)s %(name)s: %(message)s")
-    return args.func(args)
+    try:
+        return args.func(args)
+    except CommandError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

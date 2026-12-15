@@ -32,9 +32,13 @@ def write_text_atomic(path: Path, text: str) -> None:
         raise
 
 
-def write_json(path: Path, obj: BaseModel | dict[str, Any] | list[Any]) -> None:
+def write_json(path: Path, obj: BaseModel | dict[str, Any] | list[Any], compact: bool = False) -> None:
+    """Write JSON atomically. Refuses to replace an existing PROTECTED_FILES artifact."""
+    if path.name in PROTECTED_FILES and path.exists():
+        raise FileExistsError(f"{path} already exists and is never overwritten; use a new output directory")
     data = obj.model_dump(mode="json") if isinstance(obj, BaseModel) else obj
-    write_text_atomic(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    fmt: dict[str, Any] = {"separators": (",", ":")} if compact else {"indent": 2}
+    write_text_atomic(path, json.dumps(data, ensure_ascii=False, allow_nan=False, **fmt) + "\n")
 
 
 def read_json(path: Path) -> Any:

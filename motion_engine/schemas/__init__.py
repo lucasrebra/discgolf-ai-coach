@@ -16,7 +16,7 @@ from .common import (
     ValidityStatus,
 )
 from .features import FeatureSeries, FeatureSpec, ScalarFeature
-from .pose import LANDMARK_INDEX, LANDMARK_NAMES, N_LANDMARKS, PoseSequence
+from .pose import LANDMARK_INDEX, LANDMARK_NAMES, N_LANDMARKS, PoseSequence, RawPose
 from .provenance import Provenance, RecordingConditions, ThrowContext
 from .quality import BlurStats, QualityReport, QualityWarning
 from .segmentation import (

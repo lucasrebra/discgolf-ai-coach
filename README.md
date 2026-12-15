@@ -5,9 +5,9 @@ interpretable description of the movement: pose, biomechanical time series, and
 motion phases and events with explicit uncertainty. It runs locally on CPU with
 open-source components only.
 
-> **Status: Sprint 1, Stage 1 of 6.** Video ingestion and recording-quality checks
-> work. Pose estimation, features, segmentation, annotation and evaluation are not
-> implemented yet. See `CLAUDE.md` for progress.
+> **Status: Sprint 1, Stage 2 of 6.** Video ingestion, recording-quality checks, raw pose
+> estimation and the skeleton overlay work. Features, segmentation, annotation and evaluation
+> are not implemented yet. See `CLAUDE.md` for progress.
 >
 > The engine measures movement; it does **not** judge technique. Nothing it outputs
 > has been validated against ground-truth biomechanics.
@@ -52,9 +52,31 @@ The source video is referenced by path and SHA-256, not copied.
 
 All metadata options: `python app.py ingest --help`. Omitted metadata is stored as `unknown`.
 
+### `pose`: raw landmarks, pose quality, skeleton overlay
+
+```bash
+python app.py pose --output outputs/throw_0001      # a directory written by ingest
+```
+
+Uses the configuration recorded at ingest and adds:
+
+| File | Contents |
+|---|---|
+| `raw_pose.json` | 33 landmarks per frame (image and estimated world coordinates, visibility, presence). `null` = not detected. Never overwritten: to re-run, ingest into a new directory |
+| `quality_report.json` | extended with detection gaps, poorly visible landmarks, framing, person size, suspected left/right swaps and tracking jumps |
+| `annotated_video.mp4` | skeleton overlay: person's left = blue, right = orange, thin grey = poorly visible |
+
+Choose the model (`lite`, `full`, `heavy`) with `pose.model` in a YAML file passed to `ingest --config`.
+
+### `benchmark`: pose latency
+
+```bash
+python app.py benchmark --video datasets/raw/example.mp4 --output outputs/benchmark.json
+```
+
 ### Planned commands
 `analyze` (full pipeline), `annotate` (Streamlit correction tool), `evaluate`
-(metrics against manual annotations), `benchmark` (pose latency). These arrive in Stages 2–6.
+(metrics against manual annotations). These arrive in Stages 5–6.
 
 ## Recording recommendations
 
@@ -66,7 +88,8 @@ All metadata options: `python app.py ingest --help`. Omitted metadata is stored 
 
 ## Limitations (current)
 
-- Only video-level quality checks exist. Body-visibility and occlusion checks need pose (Stage 2).
+- Raw pose is unreliable around release: on the development clips, wrists are misplaced and
+  left/right labels swap. The quality report flags only some of these frames.
 - The blur indicator is scene-dependent and its threshold is not yet tuned.
 - One throw per video is assumed.
 

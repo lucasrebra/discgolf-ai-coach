@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 import yaml
 from pydantic import Field
@@ -26,6 +26,29 @@ class BlurConfig(StrictModel):
     low_sharpness_threshold: float = 50.0
 
 
+class PoseQualityConfig(StrictModel):
+    """Heuristic, untuned thresholds for pose-based recording checks."""
+
+    min_detection_rate: float = 0.9
+    critical_detection_rate: float = 0.5
+    max_detection_gap_s: float = 0.1
+    low_visibility: float = 0.5
+    max_low_visibility_fraction: float = 0.2
+    max_out_of_frame_fraction: float = 0.05
+    min_body_height_px: float = 200.0
+    swap_cost_ratio: float = 0.5
+    swap_min_separation_torso: float = 0.25
+    max_pelvis_speed_torso_s: float = 20.0
+    max_pair_interval_s: float = 0.1
+
+
+class PoseConfig(StrictModel):
+    model: Literal["lite", "full", "heavy"] = "full"
+    min_pose_detection_confidence: float = 0.5
+    min_pose_presence_confidence: float = 0.5
+    min_tracking_confidence: float = 0.5
+
+
 class QualityConfig(StrictModel):
     min_fps_critical: float = 24.0
     min_fps_recommended: float = 60.0
@@ -33,12 +56,14 @@ class QualityConfig(StrictModel):
     min_duration_s: float = 1.0
     max_duration_s: float = 60.0
     blur: BlurConfig = Field(default_factory=BlurConfig)
+    pose: PoseQualityConfig = Field(default_factory=PoseQualityConfig)
 
 
 class ProcessingConfig(StrictModel):
-    config_version: str = "0.1.0"
+    config_version: str = "0.2.0"
     ingestion: IngestionConfig = Field(default_factory=IngestionConfig)
     quality: QualityConfig = Field(default_factory=QualityConfig)
+    pose: PoseConfig = Field(default_factory=PoseConfig)
 
     def sha256(self) -> str:
         canonical = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))

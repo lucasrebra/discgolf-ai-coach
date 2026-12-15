@@ -3,7 +3,7 @@
 Stage 1 implements the checks that need only the video: frame rate, timing
 regularity, resolution, duration and a motion-blur indicator. Pose-dependent
 checks (body visibility, missing landmarks, framing, limb occlusion, detection
-confidence) are added in Stage 2 via ``assess_pose_quality`` on the same report.
+confidence) live in ``motion_engine.pose.pose_quality`` and extend the same report.
 
 Thresholds are configurable and are heuristics, not validated cut-offs.
 """

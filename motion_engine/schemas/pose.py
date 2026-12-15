@@ -6,6 +6,7 @@ for a coordinate at the image origin.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Optional
 
 from pydantic import Field, model_validator
@@ -66,4 +67,30 @@ class PoseSequence(StrictModel):
                 raise ValueError(f"frame {f}: {len(row)} landmarks, expected {n_lm}")
             if not self.detected[f] and row is not None and any(v is not None for v in row):
                 raise ValueError(f"frame {f}: coordinates present but detected=False")
+        return self
+
+
+class RawPose(StrictModel):
+    """Unfiltered estimator output for one throw (raw_pose.json). Written once.
+
+    ``image`` x,y are observed and its z is estimated (relative depth).
+    ``world`` is entirely estimated and unvalidated.
+    """
+
+    schema_version: str = SCHEMA_VERSION
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    source_video_sha256: str
+    model_sha256: Optional[str] = None
+    config_sha256: str
+    image: PoseSequence
+    world: PoseSequence
+    frames_not_decoded: list[int] = Field(
+        default_factory=list, description="timeline frames the decoder did not deliver; stored as undetected"
+    )
+
+    @model_validator(mode="after")
+    def _aligned(self) -> "RawPose":
+        for name in ("frame_indices", "timestamps_s", "detected"):
+            if getattr(self.image, name) != getattr(self.world, name):
+                raise ValueError(f"image and world sequences disagree on {name}")
         return self
