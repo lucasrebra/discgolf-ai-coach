@@ -53,9 +53,48 @@ def measure_blur(reader: VideoReader, cfg: QualityConfig) -> BlurStats:
     )
 
 
-def assess_video_quality(meta: VideoMetadata, cfg: QualityConfig, blur: BlurStats | None = None) -> QualityReport:
+def repeated_share(changes: np.ndarray, timestamps_s: np.ndarray, cfg: QualityConfig) -> float:
+    """Share of frames that add nothing to the previous one.
+
+    ``changes[i]`` is the mean absolute grey difference between frames i and i + 1. Compression
+    leaves small differences between copies, so each change is compared with the largest one
+    nearby. A still scene has no large change nearby and is not counted.
+    """
+    if not len(changes):
+        return 0.0
+    t = np.asarray(timestamps_s)[1:]
+    repeated = 0
+    for ti, change in zip(t, changes):
+        near = changes[np.abs(t - ti) <= cfg.repeated_frame_window_s + 1e-9]
+        repeated += bool(near.max() >= cfg.min_visible_change and change < cfg.repeated_frame_ratio * near.max())
+    return repeated / len(changes)
+
+
+def measure_repeated_frames(reader: VideoReader, cfg: QualityConfig) -> float:
+    """Decode the whole clip and return its ``repeated_share``."""
+    changes, ts = [], []
+    previous: np.ndarray | None = None
+    for fr in reader.frames():
+        grey = cv2.cvtColor(cv2.resize(fr.image, (320, 180), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+        if previous is not None:
+            changes.append(float(cv2.absdiff(grey, previous).mean()))
+        previous = grey
+        ts.append(fr.timestamp_s)
+    return repeated_share(np.asarray(changes), np.asarray(ts), cfg)
+
+
+def assess_video_quality(meta: VideoMetadata, cfg: QualityConfig, blur: BlurStats | None = None,
+                         repeated: float | None = None) -> QualityReport:
+    """``repeated`` is the result of ``measure_repeated_frames``; None = not measured."""
     w: list[QualityWarning] = []
     fps = meta.frame_rate.average_fps or meta.frame_rate.nominal_fps
+
+    if fps is not None and repeated is not None and repeated > cfg.max_repeated_share:
+        stored, fps = fps, fps * (1 - repeated)  # the checks below are about real images per second
+        w.append(QualityWarning(code="repeated_frames", severity=Severity.WARNING, value=repeated,
+                                threshold=cfg.max_repeated_share,
+                                message=(f"{repeated:.0%} of frames repeat the previous one: about {fps:.0f} real images "
+                                         f"per second, not {stored:.0f}. Speeds are distorted and timing is coarser")))
 
     if fps is None:
         w.append(QualityWarning(code="unknown_frame_rate", severity=Severity.CRITICAL,

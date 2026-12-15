@@ -52,4 +52,8 @@ def video_dir(tmp_path_factory) -> Path:
     # 15 FPS low-res clip to trigger quality warnings.
     _ffmpeg("-f", "lavfi", "-i", "testsrc2=size=320x240:rate=15:duration=2",
             "-c:v", "libx264", "-pix_fmt", "yuv420p", str(d / "lowfps.mp4"))
+
+    # 15 real images per second stored as 30 FPS: every frame twice.
+    _ffmpeg("-f", "lavfi", "-i", "testsrc2=size=640x480:rate=15:duration=2", "-vf", "fps=30",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(d / "repeated.mp4"))
     return d

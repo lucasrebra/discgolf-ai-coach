@@ -99,6 +99,10 @@ def compute_features(track: PoseTrack, norm: NormalizedPose, body: np.ndarray,
             MeasurementKind.OBSERVED, feet,
             "how far the throwing-side ankle is ahead of the other along the throw (negative = feet crossed)",
             [_PROJECTED])
+        add("throwing_ankle_forward", up[:, i, 0], "torso_lengths", "body_relative_2d", MeasurementKind.OBSERVED,
+            [f"{first}_ankle", *hips],
+            "throwing-side ankle position ahead of the pelvis along the throw direction (negative = behind)",
+            [_PROJECTED])
     limbs = [f"{s}_{p}" for s in ("left", "right") for p in ("shoulder", "elbow", "wrist", "knee", "ankle")]
     speeds = np.stack([np.linalg.norm(derivative(track.ts, up[:, LANDMARK_INDEX[n]],
                                                  track.breaks[:, LANDMARK_INDEX[n]]), axis=1) for n in limbs])

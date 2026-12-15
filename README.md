@@ -6,8 +6,8 @@ motion phases and events with explicit uncertainty. It runs locally on CPU with
 open-source components only.
 
 > **Status: Sprint 1, complete.** One command turns a video into a Motion Signature; manual
-> annotation and evaluation tools are included. Accuracy has not been measured yet, and the estimated
-> release was about 0.4 s late on two of seven new clips (see Limitations). See `CLAUDE.md` for progress.
+> annotation and evaluation tools are included. Accuracy on new videos has not been
+> measured yet (see Limitations). See `CLAUDE.md` for progress.
 >
 > The engine measures movement; it does **not** judge technique. Nothing it outputs
 > has been validated against ground-truth biomechanics.
@@ -61,7 +61,7 @@ Writes to the output directory:
 |---|---|
 | `metadata.json` | throw context (IDs, handedness, view, provenance), video metadata (resolution, rotation, codec, FPS stats, sha256), environment, config hash |
 | `frame_timeline.json` | per-frame presentation timestamps (s); the time base for everything downstream |
-| `quality_report.json` | warnings with severity (`info` / `warning` / `critical`), blur statistics |
+| `quality_report.json` | warnings with severity (`info` / `warning` / `critical`; includes repeated frames), blur statistics |
 | `processing_config.yaml` | the exact configuration used |
 
 The source video is referenced by path and SHA-256, not copied.
@@ -175,9 +175,12 @@ python app.py verify --output outputs/throw_0001
 
 ## Limitations (current)
 
-- **Check the estimated release against the video.** On seven new clips, compared by eye: about 0.4 s
-  late on two, within about 0.1 s on four, and not found on one. In the two large errors the true
-  release was outside the reported time window, although the confidence was low (0.24 and 0.16).
+- **Check the estimated release against the video.** On the seven clips with AI-made labels it was
+  within about 0.1 s on six and not found on one. Those same clips were used to fix the rules, so this says
+  little about new videos. There are no human labels yet.
+- If the clip starts in the middle of the pull, a second arm stretch after the release can still be
+  mistaken for the release.
+- Repeated frames (for example 15 FPS stored as 30) are reported but not removed, so speeds on such clips are distorted.
 - Only backhand throws. Other throws are not detected as such and give meaningless results.
 - Raw pose is unreliable around release: on the development clips, wrists are misplaced and
   left/right labels swap. Cleaning repairs or flags many of these frames, not all.

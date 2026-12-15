@@ -33,6 +33,7 @@ def throw(fps: float = 60, x_step: bool = True, t0: float = 0.0, validity=Validi
         "shoulder_line_forward": np.interp(t, [0, 1.7, 1.95], [0.7, 0.7, -0.6]),
         "hip_line_forward": np.interp(t, [0, 1.65, 1.95], [0.4, 0.4, -0.3]),
         "foot_lead_forward": lead,
+        "throwing_ankle_forward": np.interp(t, [0, 0.7, 1.0, 1.2, PLANT, 2.2], [0.2, 0.5, -0.2, 0.1, 1.0, 0.0]),
         "throwing_elbow_angle_2d": np.interp(t, [0, BACK, 1.7, RELEASE], [150, 160, 70, 170]),
         "body_activity": np.where((t > 0.5) & (t < 2.6), 5.0, 0.05),
     }
@@ -105,6 +106,39 @@ def test_faster_follow_through_is_recorded_as_violation():
     speed.values = [30.0 if abs(t - 1.9) < 0.01 else v for t, v in zip(speed.timestamps_s, speed.values)]
     peak = run(f)[1][E.PEAK_WRIST_SPEED]
     assert peak.time_s == pytest.approx(1.9, abs=0.01) and "after release_estimated" in peak.constraint_violations[0]
+
+
+def series(f: FeatureSet, name: str) -> FeatureSeries:
+    return next(s for s in f.series if s.spec.name == name)
+
+
+@pytest.mark.parametrize("second, expected", [(1.1, RELEASE), (2.5, 2.2)])
+def test_second_stretch_after_release_is_not_the_release(second, expected):
+    """The clip starts after the reach back, the arm folds at 2.0 s and stretches again at 2.2 s.
+    The second stretch has more events around it, so it scores higher. It is only discarded
+    when it is no bigger than the first."""
+    start = 1.6
+    f = throw(t0=start)
+    t = np.array(series(f, "throwing_wrist_forward").timestamps_s) + start
+    series(f, "throwing_wrist_forward").values = np.interp(
+        t, [BACK, RELEASE, FOLLOW, 2.2, 2.4], [-1.0, 1.2, -0.3, second, -1.2]).tolist()
+    series(f, "shoulder_line_forward").values = np.interp(
+        t, [0, 1.75, 1.9, 2.1, 2.35], [0.7, 0.7, 0.5, 0.5, -1.0]).tolist()
+    r, ev, _ = run(f)
+    first, again = r.debug["release_candidates"]  # both stay visible
+    assert again["hypothesis_score"] > first["hypothesis_score"]
+    assert not first["re_extension"] and again["re_extension"] == (expected == RELEASE)
+    assert ev[E.RELEASE_ESTIMATED].time_s == pytest.approx(expected - start, abs=0.02)
+
+
+def test_plant_is_not_delayed_by_a_stance_that_keeps_widening():
+    f = throw()
+    t = np.array(series(f, "foot_lead_forward").timestamps_s)
+    series(f, "foot_lead_forward").values = np.interp(t, [0, 0.7, 1.0, 1.2, PLANT - 0.1, RELEASE],
+                                                      [0.5, 1.0, -0.5, 0.2, 1.5, 2.2]).tolist()
+    series(f, "throwing_ankle_forward").values = np.interp(t, [0, 1.2, PLANT - 0.1, 2.2], [0.1, 0.1, 1.0, 0.2]).tolist()
+    plant = run(f)[1][E.PLANT_FOOT_CONTACT]
+    assert plant.time_s == pytest.approx(PLANT - 0.1, abs=0.03)
 
 
 def test_failures_are_explained():

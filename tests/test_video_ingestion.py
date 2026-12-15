@@ -5,7 +5,7 @@ import pytest
 
 from motion_engine.config import load_config
 from motion_engine.schemas import Severity
-from motion_engine.video_processing import VideoReader, assess_video_quality, measure_blur, probe_video
+from motion_engine.video_processing import VideoReader, assess_video_quality, measure_blur, measure_repeated_frames, probe_video
 
 
 def test_cfr_metadata_and_timestamps(video_dir):
@@ -111,6 +111,28 @@ def test_quality_low_fps_low_res_flagged(video_dir):
     codes = {w.code for w in rep.warnings}
     assert {"low_frame_rate", "low_resolution"} <= codes
     assert rep.worst_severity == Severity.CRITICAL
+
+
+def test_repeated_frames_are_reported_as_lower_real_frame_rate(video_dir):
+    cfg = load_config().quality
+    found = {}
+    for name in ("cfr30", "repeated", "vfr"):
+        path = video_dir / f"{name}.mp4"
+        meta, tl = probe_video(path)
+        share = measure_repeated_frames(VideoReader(path, meta, tl), cfg)
+        found[name] = share, {w.code for w in assess_video_quality(meta, cfg, repeated=share).warnings}
+    assert found["repeated"][0] == pytest.approx(0.5, abs=0.05)  # 15 FPS stored as 30
+    assert {"repeated_frames", "low_frame_rate"} <= found["repeated"][1]
+    assert found["cfr30"][0] < 0.05 and "repeated_frames" not in found["cfr30"][1] | found["vfr"][1]
+
+
+def test_still_scene_is_not_repeated_frames():
+    from motion_engine.video_processing.quality_assessment import repeated_share
+
+    cfg, t = load_config().quality, np.arange(61) / 30
+    still = np.where(np.arange(60) % 2, 0.02, 0.5)
+    assert repeated_share(still, t, cfg) == 0 and repeated_share(np.empty(0), t[:1], cfg) == 0
+    assert repeated_share(still * 10, t, cfg) == 0.5
 
 
 def test_vfr_flagged_as_info(video_dir):

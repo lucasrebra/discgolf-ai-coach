@@ -286,3 +286,35 @@ Labels marked uncertain are left out, including every label of hip onset, should
 - Labels changed one earlier reading: on `mtpleasant_rh_rear` the disc is already apart from the hand at
   2.00 s, so the release error is 0.46 s.
 - No rule was changed. Once these findings are used to fix rules, these clips stop being a clean test.
+
+## 2026-12-15: Three corrections (segmenter 0.2.0, config 0.5.0)
+
+**Release.** The hypothesis was right: on `mtpleasant_rh_rear` and `safari_rh_a` the true release was already a
+candidate, but a second arm stretch about 0.4 s later scored slightly higher. A stretch within 0.6 s of an
+earlier one at least as prominent is no longer eligible. It stays visible in `debug.release_candidates`.
+
+**Plant.** Two of the large errors came from the late release. The others came from the rule: the stance keeps
+widening after contact. The new rule uses the front ankle relative to the pelvis (new feature
+`throwing_ankle_forward`), which is independent of camera pan. Looking for the point where widening slows down
+was also tried and did not help.
+
+**Repeated frames.** New warning `repeated_frames`. The frame-rate check now uses real images per second.
+Measured share: 50-51 % on the three `alamosa_*` clips, at most 3 % on the other seven.
+
+Before and after, against the same AI labels (not human, made after seeing the 0.1.0 predictions):
+
+| Event | Within 67 ms, 0.1.0 | 0.2.0 | Mean absolute error, 0.1.0 | 0.2.0 |
+|---|---|---|---|---|
+| release_estimated | 2 of 6 | 4 of 6 | 182 ms | 39 ms |
+| plant_foot_contact | 1 of 6 | 5 of 6 | 245 ms | 68 ms |
+| power_pocket | 2 of 4 | 3 of 4 | 154 ms | 38 ms |
+| max_reach_back | 4 of 5 | 4 of 5 | 55 ms | 55 ms |
+| max_follow_through | 2 of 3 | 2 of 3 | 111 ms | 111 ms |
+
+**This is not validation.** The rules were changed while looking at these clips, so all ten are now listed in
+`configs/evaluation.yaml` and no clean test clip is left. On the three older clips the release did not change; the
+plant moved by -0.17, +0.03 and -0.03 s, which by eye is better on `delaveaga_rh_xstep` and similar on the others.
+
+Not fixed: `alamosa_rh_b` still has no release candidate. `safari_rh_b` plant is 0.23 s late because the leg pose is wrong.
+A clip that starts mid-pull truncates the first stretch, so the new release rule may not act (found with a synthetic test).
+Repeated frames are reported, not removed.

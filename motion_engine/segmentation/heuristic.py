@@ -28,7 +28,7 @@ from .segmenter import PHASE_BOUNDS, Segmenter
 
 _WEIGHT = {V.VALID: 1.0, V.INTERPOLATED: 0.6, V.LOW_CONFIDENCE: 0.3, V.MISSING: 0.0}
 _REQUIRED = ("throwing_wrist_forward", "throwing_wrist_speed", "shoulder_line_forward", "hip_line_forward",
-             "foot_lead_forward", "throwing_elbow_angle_2d", "body_activity")
+             "foot_lead_forward", "throwing_ankle_forward", "throwing_elbow_angle_2d", "body_activity")
 _REFERENCE_INTERVAL_S = 1 / 60
 
 
@@ -55,7 +55,7 @@ def _clip01(x: float) -> float:
 
 class HeuristicSegmenter(Segmenter):
     name = "heuristic_release_anchored"
-    version = "0.1.0"
+    version = "0.2.0"
 
     def __init__(self, cfg: SegmentationConfig) -> None:
         self.cfg = cfg
@@ -82,14 +82,16 @@ class HeuristicSegmenter(Segmenter):
             return self._failed("no moment where the wrist is furthest forward while the shoulders open")
         hypotheses = [self._hypothesis(r) for r in releases]
         totals = [sum(h.score for h in hyp.values()) + 2 * r.score for hyp, r in zip(hypotheses, releases)]
-        best = int(np.argmax(totals))
+        repeats = self._re_extensions(releases)
+        best = max((i for i in range(len(releases)) if i not in repeats), key=lambda i: totals[i])
         hits = hypotheses[best]
         events = self._events(hits, releases)
         return SegmentationResult(
             segmenter=self.name, segmenter_version=self.version, events=events,
             phases=self._phases(hits, {e.name: e for e in events}, context),
-            debug={"release_candidates": [{"time_s": float(self.ts[r.frame]), "hypothesis_score": round(t, 4)}
-                                          for r, t in zip(releases, totals)]})
+            debug={"release_candidates": [{"time_s": float(self.ts[r.frame]), "hypothesis_score": round(t, 4),
+                                           "re_extension": i in repeats}
+                                          for i, (r, t) in enumerate(zip(releases, totals))]})
 
     def _failed(self, reason: str) -> SegmentationResult:
         return SegmentationResult(
@@ -143,6 +145,18 @@ class HeuristicSegmenter(Segmenter):
                             max(0, lo - 1), min(len(fwd) - 1, hi + 1),
                             {"wrist_forward": float(fwd[p]), "prominence": float(pr), "shoulder_opening": opening}))
         return out
+
+    def _re_extensions(self, releases: list[_Hit]) -> set[int]:
+        """Candidates that only repeat an earlier one.
+
+        After the release the arm can fold and stretch towards the target again. That second
+        stretch looks like a release too, but it follows one at least as marked within a short
+        time. The first candidate can never be a repeat, so one always remains.
+        """
+        t, size = self.ts, "prominence"
+        return {i for i, b in enumerate(releases) for a in releases[:i]
+                if t[b.frame] - t[a.frame] <= self.cfg.re_extension_window_s + 1e-9
+                and a.evidence[size] >= b.evidence[size]}
 
     def _local_prominence(self, x: np.ndarray, p: int) -> float:
         near = self._between(self.ts[p] - 0.5, self.ts[p] + 0.5)
@@ -198,7 +212,11 @@ class HeuristicSegmenter(Segmenter):
                     {"backward_travel": size, "already_moving_at_search_start": in_progress})
 
     def _plant(self, rel: _Hit) -> Optional[_Hit]:
-        """The front foot lands when the stance stops widening. Independent of camera pan."""
+        """The front foot lands when it stops moving ahead of the pelvis while the stance widens.
+
+        The stance itself keeps widening after contact, because the body moves on over the
+        planted foot and the rear foot drags. Both signals are independent of camera pan.
+        """
         lead = self.sig["foot_lead_forward"].v
         idx = self._between(self.ts[rel.frame] - self.cfg.plant_search_s, self.ts[rel.frame], lead)
         if len(idx) < 3:
@@ -209,11 +227,22 @@ class HeuristicSegmenter(Segmenter):
         growth = float(lead[top] - lead[low])
         if growth < self.cfg.min_stance_growth or lead[top] <= 0:
             return None
-        rising = before[before >= low]
-        f = int(rising[lead[rising] >= self.cfg.plant_stance_fraction * lead[top]][0])
-        early = rising[lead[rising] >= lead[top] - 0.15 * growth][0]
-        return _Hit(f, 0.4 + 0.4 * _clip01(growth / 1.0), "foot_lead_forward", "stance_stops_widening",
-                    min(int(early), f), top, {"stance_width": float(lead[top]), "stance_growth": growth})
+        ankle = self.sig["throwing_ankle_forward"].v
+        rising = before[(before >= low) & np.isfinite(ankle[before])]
+        if not len(rising):
+            return None
+        front = int(rising[ankle[rising].argmax()])
+        advance = float(ankle[front] - ankle[rising].min())
+        if advance <= 0:
+            return None
+
+        def reached(share: float) -> int:
+            return int(rising[ankle[rising] >= ankle[front] - (1 - share) * advance][0])
+
+        f = reached(self.cfg.plant_advance_fraction)
+        return _Hit(f, 0.4 + 0.4 * _clip01(growth / 1.0), "throwing_ankle_forward", "front_foot_stops_advancing",
+                    min(reached(0.8), f), front,
+                    {"stance_width": float(lead[top]), "stance_growth": growth, "foot_advance": advance})
 
     def _rotation_onset(self, name: str, rel: _Hit) -> Optional[_Hit]:
         line, t = self.sig[name].v, self.ts[rel.frame]

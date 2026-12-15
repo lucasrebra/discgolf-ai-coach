@@ -87,12 +87,13 @@ class SegmentationConfig(StrictModel):
     min_prominence: float = 0.02
     min_shoulder_opening: float = 0.3
     opening_window_s: float = 0.2
+    re_extension_window_s: float = 0.6
     reach_back_to_release_s: tuple[float, float] = (0.07, 1.0)
     min_reach_back_depth: float = 0.2
     reach_back_search_s: float = 1.0
     onset_fraction: float = 0.1
     plant_search_s: float = 0.8
-    plant_stance_fraction: float = 0.95
+    plant_advance_fraction: float = 0.95
     min_stance_growth: float = 0.25
     min_cross_step: float = 0.1
     x_step_search_s: float = 1.5
@@ -113,12 +114,16 @@ class QualityConfig(StrictModel):
     min_short_side_px: int = 480
     min_duration_s: float = 1.0
     max_duration_s: float = 60.0
+    repeated_frame_ratio: float = 0.25
+    min_visible_change: float = 1.0
+    repeated_frame_window_s: float = 0.1
+    max_repeated_share: float = 0.1
     blur: BlurConfig = Field(default_factory=BlurConfig)
     pose: PoseQualityConfig = Field(default_factory=PoseQualityConfig)
 
 
 class ProcessingConfig(StrictModel):
-    config_version: str = "0.4.0"
+    config_version: str = "0.5.0"
     ingestion: IngestionConfig = Field(default_factory=IngestionConfig)
     quality: QualityConfig = Field(default_factory=QualityConfig)
     pose: PoseConfig = Field(default_factory=PoseConfig)

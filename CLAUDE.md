@@ -48,24 +48,26 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
 - [x] Stage 6: `analyze` end to end, docs, acceptance-criteria review
 
 ## Pending / known gaps
-- `datasets/raw/` (gitignored) has 3 development clips and 7 new clips (24-30 FPS); see its SOURCES.md.
-  The new ones are held out: never tune on them without moving them to `configs/evaluation.yaml`.
+- `datasets/raw/` (gitignored) has 10 clips (24-30 FPS), all used for tuning now; see its SOURCES.md.
+  There is no held-out clip: new videos are needed before claiming any accuracy.
   Still needed: own throws at 60+ FPS, static camera, true side view, standstill.
 - Arm features around release are unreliable: some arm swaps and wrong elbows survive cleaning,
   not all of them flagged. In 2D the follow-through can be faster than the pull, so peak wrist
   speed is not a release cue.
 - No human annotations exist yet, so there are no valid error figures. Never write annotations for the
   user or invent labels. A video used for tuning must be added to `configs/evaluation.yaml`.
-- The release estimate was about 0.4 s late on 2 of 7 new clips (`mtpleasant_rh_rear`, `safari_rh_a`),
-  with the true release outside its window. Likely first task of the next sprint.
+- Segmenter 0.2.0 fixed the late release and plant on the tuning clips only. Open: `alamosa_rh_b` has no release
+  candidate, `safari_rh_b` plant is 0.23 s late (wrong pose), and a clip that starts mid-pull can still yield a
+  second arm stretch as release.
 - The original acceptance criteria are not in the repo. The Stage 6 review used the rules above.
-- `outputs/revision_ia/` holds labels made by an AI at the user's request, after seeing the predictions.
+- `outputs/revision_ia*/` hold labels made by an AI at the user's request, after seeing the predictions.
   They are orientation only: never report them as validation or copy them to `outputs/<throw>/`.
-- Videos with repeated frames (e.g. 15 FPS stored as 30) are not detected; the `alamosa_*` clips have this.
-- Plant foot contact was 0.13-0.5 s late on 5 of 6 new clips (AI labels).
+- Repeated frames are reported (`repeated_frames`) but not removed: derivatives on such clips are distorted.
+- `outputs/<clip>/` holds results of segmenter 0.1.0, `outputs/v0.2/<clip>/` those of 0.2.0. `verify` no longer
+  reproduces the old ones, because the rules changed.
 - Segmentation is unvalidated and its confidences are uncalibrated. Hip and shoulder onsets are
   late 2D proxies: do not use their order or spacing.
-- Pose-quality, cleaning and segmentation thresholds are untuned; they were set while looking at 3 clips.
+- Pose-quality, cleaning and segmentation thresholds are untuned; they were set while looking at few clips.
 - `global_body_scaled` assumes a static camera. Camera motion is neither measured nor detected.
 - Quality FPS check uses average FPS. Add minimum local FPS for VFR clips.
 - Blur threshold (50 at 640 px width) is an untuned placeholder.

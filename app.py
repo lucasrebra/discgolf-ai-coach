@@ -29,7 +29,9 @@ from motion_engine.schemas import (
     ThrowType, VideoMetadata,
 )
 from motion_engine.schemas.provenance import Provenance, RecordingConditions
-from motion_engine.video_processing import VideoReader, assess_video_quality, measure_blur, probe_video
+from motion_engine.video_processing import (
+    VideoReader, assess_video_quality, measure_blur, measure_repeated_frames, probe_video,
+)
 
 
 class CommandError(Exception):
@@ -83,7 +85,8 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     meta, timeline = probe_video(args.video, cfg.ingestion.vfr_interval_cv_threshold)
     reader = VideoReader(args.video, meta, timeline, cfg.ingestion.frame_count_tolerance)
     blur = None if args.skip_blur else measure_blur(reader, cfg.quality)
-    quality = assess_video_quality(meta, cfg.quality, blur)
+    repeated = None if args.skip_blur else measure_repeated_frames(reader, cfg.quality)
+    quality = assess_video_quality(meta, cfg.quality, blur, repeated)
     context = build_context(args, out, meta.sha256)
 
     write_json(out / "metadata.json", {
@@ -467,7 +470,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--config", type=Path, help="YAML overriding configs/default.yaml")
     p.add_argument("--throw-direction", choices=["left", "right"],
                    help="image side the throw goes to (estimated from the stance if omitted)")
-    p.add_argument("--skip-blur", action="store_true", help="skip the frame-decoding blur check")
+    p.add_argument("--skip-blur", action="store_true", help="skip the checks that decode frames (blur, repeated frames)")
     p.add_argument("--no-overlay", action="store_true", help="skip annotated_video.mp4")
     add_context_args(p)
     p.set_defaults(func=cmd_analyze)
@@ -476,7 +479,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--video", required=True, type=Path)
     p.add_argument("--output", required=True, type=Path, help="per-throw output directory")
     p.add_argument("--config", type=Path, help="YAML overriding configs/default.yaml")
-    p.add_argument("--skip-blur", action="store_true", help="skip the frame-decoding blur check")
+    p.add_argument("--skip-blur", action="store_true", help="skip the checks that decode frames (blur, repeated frames)")
     add_context_args(p)
     p.set_defaults(func=cmd_ingest)
 

@@ -46,10 +46,10 @@ evaluation ── compares predictions vs manual annotations across a dataset
 | `motion_engine/io.py` | Atomic JSON writes, environment capture | done |
 | `motion_engine/video_processing/video_metadata.py` | ffprobe probing, PTS timeline, rotation, VFR stats | done |
 | `motion_engine/video_processing/video_loader.py` | Upright frames with timestamps; decode-count check | done |
-| `motion_engine/video_processing/quality_assessment.py` | FPS, VFR, dropped frames, resolution, duration, blur indicator | done (video part) |
+| `motion_engine/video_processing/quality_assessment.py` | FPS, VFR, dropped and repeated frames, resolution, duration, blur indicator | done (video part) |
 | `motion_engine/pose/` | `PoseEstimator` ABC, MediaPipe implementation, pose-quality checks, latency benchmark, cleaning, filtering, normalization | done |
 | `motion_engine/biomechanics/` | Feature series: wrist position and speed, 2D joint angles, rotation proxies, trunk lean | done (first set) |
-| `motion_engine/segmentation/` | `Segmenter` ABC, release-anchored heuristic, confidence, phases | done (heuristic 0.1.0) |
+| `motion_engine/segmentation/` | `Segmenter` ABC, release-anchored heuristic, confidence, phases | done (heuristic 0.2.0) |
 | `motion_engine/visualization/` | Skeleton overlay, feature plots, throw timeline | done |
 | `motion_engine/annotation/` | Streamlit annotation app, label storage | done |
 | `motion_engine/evaluation/` | Event/phase metrics with tolerances, new vs development videos | done |
@@ -124,7 +124,10 @@ Design decisions:
 - Each release candidate gets a full hypothesis (other events searched in the windows that a throw
   allows relative to it). The hypothesis with the highest summed score wins. This replaces the
   DP/beam search. Ordering is therefore mostly built into the search windows.
-- Plant contact = the stance stops widening. Foot speed is not used, since camera pan corrupts it.
+- A second forward stretch within `re_extension_window_s` of a candidate at least as prominent is not
+  considered a release: after releasing, the arm can fold and stretch again. It stays listed in `debug`.
+- Plant contact = the front foot stops moving ahead of the pelvis while the stance widens. The stance
+  itself keeps widening after contact. Foot speed in the image is not used, since camera pan corrupts it.
 - X-step = the feet cross along the throw direction before the plant.
 - Soft expectations that fail are listed in `constraint_violations` and lower confidence.
 - Acceleration starts at the final rise of forward wrist speed, not at shoulder onset.
