@@ -318,3 +318,28 @@ plant moved by -0.17, +0.03 and -0.03 s, which by eye is better on `delaveaga_rh
 Not fixed: `alamosa_rh_b` still has no release candidate. `safari_rh_b` plant is 0.23 s late because the leg pose is wrong.
 A clip that starts mid-pull truncates the first stretch, so the new release rule may not act (found with a synthetic test).
 Repeated frames are reported, not removed.
+
+## 2026-12-15: First test on clips not used for tuning
+
+Ten new clips from archive.org (sources in `datasets/raw/SOURCES.md`). An AI (Claude) labelled them from still
+frames **before** the engine was run on them. Labels and results are in `outputs/revision_ia_prueba/` and
+`outputs/prueba/`. No rule or threshold was changed, before or after.
+**The labels are not human, so this is still not validation.**
+
+| Event | Clear labels | Found | Within 67 ms | Mean absolute error |
+|---|---|---|---|---|
+| release_estimated | 10 | 8 | 7 of 8 | 46 ms, mostly late (median +33 ms) |
+| plant_foot_contact | 7 | 4 | 3 of 4 | 33 ms |
+| max_reach_back | 4 | 3 | 2 of 3 | 39 ms |
+| power_pocket | 6 | 4 | 4 of 4 | 29 ms |
+
+Labels marked uncertain are left out. The mean error covers found events only.
+
+- `teeoff_rh` gives no events. The pose follows a bystander standing still, not the thrower. One pose is
+  estimated per frame and nothing checks whose it is. **No warning says so.**
+- `librarians_rh_b` gives no events. The clip ends about 50 ms after the release, probably too early to see the
+  shoulders open, which the release rule needs.
+- `pusch_rh_b` release is 100 ms late. The thrower is seen from behind and the throwing arm is wrongly placed there.
+- `repeated_frames` fired on the three clips with doubled frames and on none of the other seven.
+- `movement_end` was reported on two clips where the labels say it is not in the clip.
+- No clip has 60 real FPS.

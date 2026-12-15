@@ -48,8 +48,11 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
 - [x] Stage 6: `analyze` end to end, docs, acceptance-criteria review
 
 ## Pending / known gaps
-- `datasets/raw/` (gitignored) has 10 clips (24-30 FPS), all used for tuning now; see its SOURCES.md.
-  There is no held-out clip: new videos are needed before claiming any accuracy.
+- `datasets/raw/` (gitignored) has 20 clips (24-30 real FPS); see its SOURCES.md. Ten were used for tuning. The
+  other ten are held out: do not tune on them without adding them to `configs/evaluation.yaml`.
+- Held-out test of segmenter 0.2.0 (`outputs/revision_ia_prueba/`): AI labels made before running the engine.
+  Release found on 8 of 10, 7 within 67 ms. Not human labels, so not validation.
+- The pose may follow a bystander instead of the thrower (`teeoff_rh`), with no warning.
   Still needed: own throws at 60+ FPS, static camera, true side view, standstill.
 - Arm features around release are unreliable: some arm swaps and wrong elbows survive cleaning,
   not all of them flagged. In 2D the follow-through can be faster than the pull, so peak wrist

@@ -175,9 +175,11 @@ python app.py verify --output outputs/throw_0001
 
 ## Limitations (current)
 
-- **Check the estimated release against the video.** On the seven clips with AI-made labels it was
-  within about 0.1 s on six and not found on one. Those same clips were used to fix the rules, so this says
-  little about new videos. There are no human labels yet.
+- **Check the estimated release against the video.** On ten clips not used to design the rules it was within
+  0.1 s of the label on eight and not found on two. An AI made those labels; there are no human labels yet.
+- **Only the thrower should be in view.** With other people in the frame the pose may follow the wrong person,
+  and no warning says so.
+- Keep recording after the release. A clip that ends right after it may give no events.
 - If the clip starts in the middle of the pull, a second arm stretch after the release can still be
   mistaken for the release.
 - Repeated frames (for example 15 FPS stored as 30) are reported but not removed, so speeds on such clips are distorted.
