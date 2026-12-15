@@ -1,4 +1,4 @@
 from .heuristic import HeuristicSegmenter
-from .segmenter import Segmenter
+from .segmenter import PHASE_BOUNDS, Segmenter
 
-__all__ = ["HeuristicSegmenter", "Segmenter"]
+__all__ = ["PHASE_BOUNDS", "HeuristicSegmenter", "Segmenter"]

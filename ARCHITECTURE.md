@@ -1,7 +1,7 @@
 # Architecture: Motion Understanding Engine
 
-Status: **Stages 1 to 4 implemented** (foundation, video ingestion, raw pose,
-quality checks, cleaning, filtering, normalization, features, plots, events and phases). Sections marked *(planned)* describe the design that later
+Status: **Stages 1 to 5 implemented**. Remaining in Sprint 1: the single `analyze`
+command and the acceptance review (Stage 6). Sections marked *(planned)* describe the design that later
 stages implement. Update them as they are built.
 
 ## 1. Principles that shape the design
@@ -31,18 +31,18 @@ video file (referenced by path + sha256, never copied)
   ├─ pose.normalization ────────────► global + body-relative coords  (normalized_pose.json)
   ├─ biomechanics.features ─────────► FeatureSeries[]                (features.json, features.csv)
   ├─ segmentation.HeuristicSegmenter► SegmentationResult             (predicted_events.json, predicted_phases.json)
-  ├─ signature ─────────────────────► MotionSignature                (motion_signature.json)    (planned, Stage 5)
+  ├─ signature ─────────────────────► MotionSignature                (motion_signature.json)
   └─ visualization ─────────────────► annotated_video.mp4, filtered_video.mp4, segmented_video.mp4, plots/features.png, plots/timeline.png
 
-annotation tool (Streamlit) ── reads predictions, writes ONLY manual_annotations.json         (planned, Stage 5)
-evaluation ── compares predictions vs manual annotations across a dataset                     (planned, Stage 5)
+annotation tool (Streamlit) ── reads predictions, writes ONLY manual_annotations.json
+evaluation ── compares predictions vs manual annotations across a dataset
 ```
 
 ## 3. Module responsibilities
 
 | Module | Responsibility | Status |
 |---|---|---|
-| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.4.0) |
+| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.5.0) |
 | `motion_engine/config.py` | Typed config, YAML layering, SHA-256 for provenance | done |
 | `motion_engine/io.py` | Atomic JSON writes, environment capture | done |
 | `motion_engine/video_processing/video_metadata.py` | ffprobe probing, PTS timeline, rotation, VFR stats | done |
@@ -52,9 +52,11 @@ evaluation ── compares predictions vs manual annotations across a dataset   
 | `motion_engine/biomechanics/` | Feature series: wrist position and speed, 2D joint angles, rotation proxies, trunk lean | done (first set) |
 | `motion_engine/segmentation/` | `Segmenter` ABC, release-anchored heuristic, confidence, phases | done (heuristic 0.1.0) |
 | `motion_engine/visualization/` | Skeleton overlay, feature plots, throw timeline | done |
-| `motion_engine/annotation/` | Streamlit annotation app | planned |
-| `motion_engine/evaluation/` | Event/phase metrics with tolerances | planned |
-| `app.py` | CLI: `ingest`, `pose`, `features`, `segment`, `benchmark` now; `analyze`, `annotate`, `evaluate` later | partial |
+| `motion_engine/annotation/` | Streamlit annotation app, label storage | done |
+| `motion_engine/evaluation/` | Event/phase metrics with tolerances, new vs development videos | done |
+| `motion_engine/signature/` | Assembles `MotionSignature` with event timing differences and values at events | done |
+| `motion_engine/pipeline.py`, `reproducibility.py` | Shared feature computation; recompute-and-compare check | done |
+| `app.py` | CLI: `ingest`, `pose`, `features`, `segment`, `signature`, `annotate`, `evaluate`, `verify`, `benchmark` now; `analyze` later | partial |
 
 ## 4. Temporal model
 
@@ -190,3 +192,15 @@ HMMs, change-point detection or learned models implement the same interface.
 Forehand and putt (`ThrowType` already present), multiple throws per video (needs a throw
 detector producing time windows that feed the same pipeline), disc tracking (would make
 `release` observable), learned segmenters, multi-view and 3D reconstruction.
+
+## 10. Annotation and evaluation
+
+- The tool hides predictions by default. Showing them stores the prediction hash in
+  `based_on_prediction`, and `evaluate` reports how many throws were labelled that way.
+- One annotator per throw directory. A save is refused if the file belongs to someone else or
+  changed since it was loaded.
+- `evaluate` uses complete annotations only. It reports counts next to errors, leaves out labels
+  marked unsure, and treats unlabelled items as unknown rather than absent.
+- Videos listed in `configs/evaluation.yaml` were used for tuning and are reported separately.
+- `verify` recomputes everything from the video and requires a difference of exactly zero. This
+  can fail on another CPU or package version without anything being wrong.

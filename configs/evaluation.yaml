@@ -1,0 +1,8 @@
+# Evaluation settings. Kept apart from default.yaml: they never influence results.
+tolerances_s: [0.034, 0.067, 0.1]     # about 1, 2 and 3 frames at 30 FPS
+# Videos that were looked at while designing rules or thresholds. Reported separately:
+# good numbers on them say nothing about new throws. Add a video here as soon as it is used for tuning.
+development_videos_sha256:
+  - dd7561e18da2da20a40e17da093dcbf50863b875264512ecf41a09c05f2f9d06  # delaveaga_rh_xstep.mp4
+  - 25743e08dfd676d39f70820bda56689901a3036d252798a5bc5c7cd86d65ec4b  # gaithersburg_lh.mp4
+  - 5d9866ced5765e61e999ef832ae8869b237c52a4dbf2e3f7fec0ea5a963d5668  # gaithersburg_rh_rear.mp4

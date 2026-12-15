@@ -35,6 +35,7 @@ class TemporalRelationship(StrictModel):
     from_event: str
     to_event: str
     delta_s: Optional[float]
+    delta_window_s: Optional[tuple[float, float]] = None  # range allowed by both event windows
     confidence: float
     note: Optional[str] = None
 

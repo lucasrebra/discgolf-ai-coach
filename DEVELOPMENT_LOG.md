@@ -177,3 +177,32 @@ Other events were not compared with labels.
 
 ### Next (Stage 5)
 Motion Signature, Streamlit annotation, evaluation metrics, reproducibility check.
+
+## 2026-12-15: Stage 5: Signature, annotation, evaluation, reproducibility
+
+### Implemented
+- `signature`, `annotate`, `evaluate` and `verify` commands. `SCHEMA_VERSION` 0.5.0 (additive).
+- The processing config is unchanged, so existing features and predictions stay valid.
+- 11 new tests (85 in total). The annotation tool is tested through Streamlit's AppTest and was
+  also checked in Chromium on a temporary copy of two throws.
+
+### Decisions
+- Blind labelling by default, separate reporting of development videos, counts next to every error.
+- Hip-to-shoulder timing is left out of the signature, because both onsets are unreliable proxies.
+- The annotation server listens on 127.0.0.1 only, with usage statistics off.
+
+### Results
+- `verify` on the three development clips: raw pose, features, events and phases identical
+  (difference 0.0) on this Jetson. Other machines were not tested.
+- No evaluation results: there are no manual annotations yet.
+
+### Bugs found while testing
+- `verify` crashed when the recomputed pose contained no person. It now reports a failure.
+
+### Limitations
+- `gaithersburg_rh_rear` gives an elbow angle of 0.66 degrees at the power pocket, flagged valid.
+  That is not anatomically possible. It is a projection or tracking error.
+- One annotator per throw, so agreement between annotators cannot be measured.
+
+### Next (Stage 6)
+`analyze` end to end, documentation, acceptance review.

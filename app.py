@@ -6,6 +6,10 @@ Commands available so far (see README.md):
   pose       Estimate raw pose for an ingested throw, check it and draw an overlay video.
   features   Clean, filter and normalize the raw pose; compute feature series and plots.
   segment    Estimate events and phases of the throw from its features.
+  signature  Combine everything known about a throw into motion_signature.json.
+  annotate   Open the local annotation tool in the browser.
+  evaluate   Compare predictions with manual annotations.
+  verify     Recompute a throw from its video and check that the results are identical.
   benchmark  Measure pose latency of the available models on a video.
 """
 
@@ -149,8 +153,8 @@ def cmd_pose(args: argparse.Namespace) -> int:
 
 
 def cmd_features(args: argparse.Namespace) -> int:
-    from motion_engine.biomechanics import compute_features, features_table
-    from motion_engine.pose import normalize, process_pose
+    from motion_engine.biomechanics import features_table
+    from motion_engine.pipeline import features_from_pose
     from motion_engine.schemas import FeatureSet, RawPose
     from motion_engine.visualization import plot_features, write_overlay_video
 
@@ -167,20 +171,14 @@ def cmd_features(args: argparse.Namespace) -> int:
     if not any(raw.image.detected):
         raise CommandError("no person was detected in this video; there is nothing to measure")
 
-    def run(c):
-        filtered, track = process_pose(raw, c)
-        norm, body = normalize(track, context.handedness, context.throw_type, raw.source_video_sha256, c, direction)
-        return filtered, norm, compute_features(track, norm, body, c.features)
-
     try:
-        filtered, norm, series = run(cfg)
+        filtered, norm, series = features_from_pose(raw, context, cfg, direction)
         # Same maths on the untouched track, only to draw it behind the filtered curves.
         untouched = cfg.model_copy(deep=True)
         untouched.filtering.method, untouched.filtering.max_gap_s = "none", 0.0
         untouched.cleaning.correct_swaps = False
         untouched.cleaning.spike_min_deviation = untouched.cleaning.max_landmark_speed = 1e9
-        direction = norm.throw_direction
-        _, _, raw_series = run(untouched)
+        _, _, raw_series = features_from_pose(raw, context, untouched, norm.throw_direction)
     except ValueError as e:
         raise CommandError(str(e)) from e
 
@@ -272,6 +270,130 @@ def cmd_segment(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_signature(args: argparse.Namespace) -> int:
+    from motion_engine.schemas import FeatureSet, PredictedEvents, PredictedPhases, ProcessingMetadata, RawPose
+    from motion_engine.signature import build_signature
+
+    out = Path(args.output)
+    for name, command in (("features.json", "features"), ("predicted_events.json", "segment")):
+        if not (out / name).is_file():
+            raise CommandError(f"{out} has no {name}; run {command} first")
+    info = read_json(out / "metadata.json")
+    cfg = load_config(out / "features_config.yaml")
+    events = PredictedEvents.model_validate(read_json(out / "predicted_events.json"))
+    raw = RawPose.model_validate(read_json(out / "raw_pose.json"))
+    processing = ProcessingMetadata(
+        engine_version=__version__, config_version=cfg.config_version, config_sha256=cfg.sha256(),
+        pose_model=raw.image.model_name, segmenter=f"{events.segmenter} {events.segmenter_version}",
+        environment=environment_info())
+    try:
+        signature = build_signature(
+            ThrowContext.model_validate(info["context"]), VideoMetadata.model_validate(info["video"]),
+            FeatureSet.model_validate(read_json(out / "features.json")), events,
+            PredictedPhases.model_validate(read_json(out / "predicted_phases.json")),
+            QualityReport.model_validate(read_json(out / "quality_report.json")), processing)
+    except ValueError as e:
+        raise CommandError(str(e)) from e
+    write_json(out / "motion_signature.json", signature, compact=True)
+
+    print(f"{signature.context.throw_id}: motion signature (all values estimated or proxy, unvalidated)")
+    for rel in signature.temporal_relationships:
+        if rel.delta_s is not None and rel.delta_window_s is not None:
+            lo, hi = rel.delta_window_s
+            print(f"  {rel.from_event} -> {rel.to_event}: {rel.delta_s * 1000:+.0f} ms [{lo * 1000:+.0f}, {hi * 1000:+.0f}]")
+    for f in signature.scalar_features:
+        if f.value is not None:
+            print(f"  {f.name}: {f.value:.2f} {f.unit}" + ("" if f.validity.value == "valid" else f"  ({f.validity.value})"))
+    print(f"wrote {out / 'motion_signature.json'}")
+    return 0
+
+
+def cmd_annotate(args: argparse.Namespace) -> int:
+    import os
+    import subprocess
+
+    script = Path(__file__).resolve().parent / "motion_engine" / "annotation" / "app.py"
+    # Local only: videos show people, so the page is not exposed to the network, and no usage stats are sent.
+    cmd = [sys.executable, "-m", "streamlit", "run", str(script), "--server.address", "127.0.0.1",
+           "--server.port", str(args.port), "--browser.gatherUsageStats", "false", "--client.toolbarMode", "viewer"]
+    if args.no_browser:
+        cmd += ["--server.headless", "true"]
+    try:
+        return subprocess.call(cmd, env={**os.environ, "MOTION_ENGINE_OUTPUTS": str(args.outputs.resolve())})
+    except KeyboardInterrupt:
+        return 0
+
+
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    from motion_engine.annotation import list_throws, load_annotation
+    from motion_engine.evaluation import ThrowPair, evaluate, load_evaluation_config
+    from motion_engine.schemas import AnnotationStatus, PredictedEvents, PredictedPhases
+
+    cfg = load_evaluation_config(args.config)
+    pairs, skipped = [], []
+    for d in list_throws(args.outputs):
+        ann = load_annotation(d)
+        pred = d / "segmentations" / args.tag if args.tag else d
+        if ann is None:
+            continue
+        if ann.status not in (AnnotationStatus.COMPLETE, AnnotationStatus.REVIEWED):
+            skipped.append(f"{d.name}: annotation not marked as complete")
+        elif not (pred / "predicted_events.json").is_file():
+            skipped.append(f"{d.name}: no predictions")
+        else:
+            info = read_json(d / "metadata.json")
+            rate = VideoMetadata.model_validate(info["video"]).frame_rate
+            pairs.append(ThrowPair(
+                throw_id=info["context"]["throw_id"], frame_interval_s=rate.max_interval_s or 0.0, annotation=ann,
+                events=PredictedEvents.model_validate(read_json(pred / "predicted_events.json")),
+                phases=PredictedPhases.model_validate(read_json(pred / "predicted_phases.json")),
+                player_id=info["context"]["player_id"]))
+    for s in skipped:
+        print(f"skipped {s}", file=sys.stderr)
+    if not pairs:
+        raise CommandError(f"no throw in {args.outputs} has both predictions and a complete annotation; run annotate first")
+    report = evaluate(pairs, cfg)
+    middle = f"{cfg.tolerances_s[len(cfg.tolerances_s) // 2]:g}"
+    for key, heading in (("new_videos", "NEW VIDEOS"),
+                         ("development_videos", "DEVELOPMENT VIDEOS (rules were designed on these: not a validation)")):
+        g = report[key]
+        if g is None:
+            print(f"{heading}: none annotated")
+            continue
+        print(f"{heading}: {g['n_throws']} throw(s), {g['n_labelled_after_seeing_predictions']} labelled after seeing predictions")
+        print(f"  {'event':24s} found missed false  MAE ms  median ms  within {float(middle) * 1000:.0f} ms  label in window")
+        for name, e in g["events"].items():
+            line = f"  {name:24s} {e['found']:5d} {e['missed']:6d} {e['false_alarm']:5d}"
+            if e["found"]:
+                line += (f"  {e['mean_absolute_error_s'] * 1000:6.0f}  {e['median_error_s'] * 1000:+9.0f}  "
+                         f"{e['within_tolerance'][middle]:6d}/{e['found']:<6d}  {e['label_inside_window']}/{e['found']}")
+            print(line)
+        for name, ph in g["phases"].items():
+            if ph["found"] or ph["missed"] or ph["false_alarm"]:
+                iou = "" if ph["mean_iou"] is None else f"  mean overlap {ph['mean_iou']:.2f}"
+                print(f"  phase {name:18s} {ph['found']:5d} {ph['missed']:6d} {ph['false_alarm']:5d}{iou}")
+    if args.report:
+        write_json(args.report, {"schema_version": SCHEMA_VERSION, "engine_version": __version__, "skipped": skipped, **report})
+        print(f"wrote {args.report}")
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    from motion_engine.reproducibility import is_reproducible, verify_throw
+
+    out = Path(args.output)
+    if not (out / "raw_pose.json").is_file():
+        raise CommandError(f"{out} has no raw_pose.json; run pose first")
+    if not Path(read_json(out / "metadata.json")["video"]["path"]).is_file():
+        raise CommandError("the source video is no longer at its recorded path")
+    result = verify_throw(out)
+    for k, v in result.items():
+        print(f"  {k}: {max(v.values()) if isinstance(v, dict) else v}")
+    ok = is_reproducible(result)
+    print(f"{out}: " + ("reproduced exactly" if ok else "NOT reproduced exactly"))
+    return 0 if ok else 1
+
+
 def cmd_benchmark(args: argparse.Namespace) -> int:
     from motion_engine.pose.benchmark import benchmark_model
 
@@ -328,6 +450,27 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--output", required=True, type=Path, help="directory that contains features.json")
     p.add_argument("--tag", help="write to segmentations/TAG/ instead, to keep an earlier prediction")
     p.set_defaults(func=cmd_segment)
+
+    p = sub.add_parser("signature", help="write motion_signature.json")
+    p.add_argument("--output", required=True, type=Path, help="directory that contains the predictions")
+    p.set_defaults(func=cmd_signature)
+
+    p = sub.add_parser("annotate", help="label events by hand in the browser")
+    p.add_argument("--outputs", type=Path, default=Path("outputs"), help="directory that contains the throw directories")
+    p.add_argument("--port", type=int, default=8501)
+    p.add_argument("--no-browser", action="store_true")
+    p.set_defaults(func=cmd_annotate)
+
+    p = sub.add_parser("evaluate", help="measure prediction error against complete annotations")
+    p.add_argument("--outputs", type=Path, default=Path("outputs"))
+    p.add_argument("--tag", help="evaluate the predictions in segmentations/TAG/")
+    p.add_argument("--config", type=Path, help="defaults to configs/evaluation.yaml")
+    p.add_argument("--report", type=Path, help="also write all numbers to this JSON file")
+    p.set_defaults(func=cmd_evaluate)
+
+    p = sub.add_parser("verify", help="check that stored results can be reproduced")
+    p.add_argument("--output", required=True, type=Path)
+    p.set_defaults(func=cmd_verify)
 
     p = sub.add_parser("benchmark", help="measure pose latency on a video")
     p.add_argument("--video", required=True, type=Path)

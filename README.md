@@ -5,9 +5,8 @@ interpretable description of the movement: pose, biomechanical time series, and
 motion phases and events with explicit uncertainty. It runs locally on CPU with
 open-source components only.
 
-> **Status: Sprint 1, Stage 4 of 6.** Video ingestion, quality checks, pose estimation,
-> filtering, feature time series, and estimated events and phases work. Annotation and
-> evaluation are not implemented yet. See `CLAUDE.md` for progress.
+> **Status: Sprint 1, Stage 5 of 6.** Every step works as a separate command, from video to
+> Motion Signature, manual annotation and evaluation. Accuracy has not been measured yet. See `CLAUDE.md` for progress.
 >
 > The engine measures movement; it does **not** judge technique. Nothing it outputs
 > has been validated against ground-truth biomechanics.
@@ -108,9 +107,43 @@ Confidence ranks results. It is not a probability. Release is always an estimate
 python app.py benchmark --video datasets/raw/example.mp4 --output outputs/benchmark.json
 ```
 
-### Planned commands
-`analyze` (full pipeline), `annotate` (Streamlit correction tool), `evaluate`
-(metrics against manual annotations). These arrive in Stages 5–6.
+### `signature`: everything about one throw in one file
+
+```bash
+python app.py signature --output outputs/throw_0001
+```
+
+Writes `motion_signature.json`: context, video, events, phases, time between events, values at
+key events, all series, quality and processing details. Missing values stay `null`.
+
+### `annotate`: label throws by hand
+
+```bash
+python app.py annotate          # opens http://127.0.0.1:8501, reachable from this machine only
+```
+
+Choose a throw, type an annotator id, step through the frames and press **Set** on each event.
+Hover over the question marks for definitions. Mark what is not in the clip as **Absent**, and
+guesses as **Unsure**. Then press **Mark as complete**. Labels go to `manual_annotations.json`.
+Label *before* looking at the predictions, the timeline plot or the segmented video.
+
+### `evaluate`: how wrong are the predictions?
+
+```bash
+python app.py evaluate --report outputs/evaluation.json
+```
+
+Compares predictions with complete annotations. Videos used to design the rules
+(`configs/evaluation.yaml`) are reported separately, because results on them prove nothing.
+
+### `verify`: can the results be reproduced?
+
+```bash
+python app.py verify --output outputs/throw_0001
+```
+
+### Planned
+`analyze`, the full pipeline in one command (Stage 6).
 
 ## Recording recommendations
 

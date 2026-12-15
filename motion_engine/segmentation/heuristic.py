@@ -24,7 +24,7 @@ from ..schemas.provenance import ThrowContext
 from ..schemas.segmentation import (
     Event, EventCandidate, EventName as E, Phase, PhaseName as P, SegmentationResult,
 )
-from .segmenter import Segmenter
+from .segmenter import PHASE_BOUNDS, Segmenter
 
 _WEIGHT = {V.VALID: 1.0, V.INTERPOLATED: 0.6, V.LOW_CONFIDENCE: 0.3, V.MISSING: 0.0}
 _REQUIRED = ("throwing_wrist_forward", "throwing_wrist_speed", "shoulder_line_forward", "hip_line_forward",
@@ -351,11 +351,8 @@ class HeuristicSegmenter(Segmenter):
                 start_s=ea.time_s, end_s=eb.time_s, start_window_s=ea.window_s, end_window_s=eb.window_s,
                 confidence=conf, method="between_events", bounding_events=[a, b])
 
-        span(P.REACH_BACK, E.REACH_BACK_START, E.MAX_REACH_BACK)
-        span(P.PLANT, E.PLANT_FOOT_CONTACT, E.RELEASE_ESTIMATED)
-        span(P.PULL_THROUGH, E.MAX_REACH_BACK, E.RELEASE_ESTIMATED)
-        span(P.FOLLOW_THROUGH, E.RELEASE_ESTIMATED, E.MAX_FOLLOW_THROUGH)
-        span(P.RECOVERY, E.MAX_FOLLOW_THROUGH, E.MOVEMENT_END)
+        for name, (a, b) in PHASE_BOUNDS.items():
+            span(name, a, b)
 
         release = events[E.RELEASE_ESTIMATED]
         assert release.time_s is not None  # the hypothesis always contains it

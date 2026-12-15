@@ -44,7 +44,7 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
 - [x] Stage 3: cleaning, filtering (none / moving average / Savitzky–Golay / One Euro; zero-phase; gap
       flags), normalization (§5), features, plots
 - [x] Stage 4: candidate events → constraint resolution → phases; confidence; timeline plot
-- [ ] Stage 5: Motion Signature, Streamlit annotation, evaluation metrics, reproducibility check
+- [x] Stage 5: Motion Signature, Streamlit annotation, evaluation metrics, reproducibility check
 - [ ] Stage 6: `analyze` end to end, docs, acceptance-criteria review
 
 ## Pending / known gaps
@@ -53,6 +53,8 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
 - Arm features around release are unreliable: some arm swaps and wrong elbows survive cleaning,
   not all of them flagged. In 2D the follow-through can be faster than the pull, so peak wrist
   speed is not a release cue.
+- No manual annotations exist yet, so there are no error figures. Never write annotations for the
+  user or invent labels. A video used for tuning must be added to `configs/evaluation.yaml`.
 - Segmentation is unvalidated and its confidences are uncalibrated. Hip and shoulder onsets are
   late 2D proxies: do not use their order or spacing.
 - Pose-quality, cleaning and segmentation thresholds are untuned; they were set while looking at 3 clips.
