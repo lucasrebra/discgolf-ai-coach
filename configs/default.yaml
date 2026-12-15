@@ -1,6 +1,6 @@
 # Processing configuration. Every output stores a copy plus its SHA-256.
 # Bump config_version when defaults change in a way that affects results.
-config_version: "0.3.0"
+config_version: "0.4.0"
 
 ingestion:
   # Frame intervals whose coefficient of variation exceeds this are treated as VFR.
@@ -74,3 +74,28 @@ features:
   # Joint angles are low confidence when a limb segment looks shorter than this (torso lengths):
   # it points towards the camera and its apparent direction is mostly noise.
   min_segment_length: 0.2
+
+# Heuristic events and phases. Untuned: set while looking at three 30 FPS clips.
+# Lengths in torso lengths, speeds in torso lengths/s.
+segmentation:
+  min_prominence: 0.02              # local extrema of the wrist position
+  min_shoulder_opening: 0.3         # drop of shoulder_line_forward that counts as a full score
+  opening_window_s: 0.2
+  reach_back_to_release_s: [0.07, 1.0]
+  min_reach_back_depth: 0.2         # how far the wrist must travel forward afterwards
+  reach_back_search_s: 1.0          # how long before max reach-back it can start
+  onset_fraction: 0.1               # of the movement's size, for all onsets
+  plant_search_s: 0.8
+  plant_stance_fraction: 0.95       # foot contact = stance reaches this share of its widest
+  min_stance_growth: 0.25
+  min_cross_step: 0.1               # feet must cross by this much to count as an X-step
+  x_step_search_s: 1.5
+  min_elbow_flexion_deg: 20.0
+  min_pull_speed: 3.0               # forward wrist speed needed to call it an acceleration
+  acceleration_fraction: 0.25
+  peak_after_release_s: 0.15
+  follow_through_search_s: 1.0
+  min_follow_through: 0.3
+  quiet_activity_fraction: 0.1      # of the clip's highest body activity
+  quiet_duration_s: 0.15
+  min_detected_confidence: 0.4      # below: status low_confidence

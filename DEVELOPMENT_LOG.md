@@ -145,3 +145,35 @@ Handle swaps and outliers explicitly (flagged, raw untouched), then filtering, n
 
 ### Next (Stage 4)
 Candidate events, ordering constraints, phases, confidence, timeline plot.
+
+## 2026-12-15: Stage 4: Events and phases
+
+### Implemented
+- `Segmenter` ABC and `HeuristicSegmenter` 0.1.0, with 11 events and 9 phases, always all reported.
+- New features `foot_lead_forward` and `body_activity`. `segment` command, timeline plot, captioned video.
+- `SCHEMA_VERSION` and `config_version` 0.4.0. 13 new tests (74 in total, all pass).
+
+### Decisions
+- See ARCHITECTURE section 7 for how the implementation differs from the original design.
+- Predictions are protected. `--tag` writes another run next to the first.
+
+### Release compared with the frames (by eye, disc leaving the hand)
+
+| Clip | By eye (between frames) | Estimated | Window |
+|---|---|---|---|
+| delaveaga_rh_xstep | 1.74-1.77 s | 1.77 s | 1.72-1.82 |
+| gaithersburg_lh | 0.63-0.67 s | 0.63 s | 0.58-0.72 |
+| gaithersburg_rh_rear | 0.40-0.43 s | 0.37 s | 0.32-0.42 |
+
+This is not a validation: the rules were designed on these clips, and the labelling was not blind.
+Other events were not compared with labels.
+
+### Limitations
+- Confidences are uncalibrated. Thresholds are untuned.
+- Max follow-through in `delaveaga_rh_xstep` is computed on the wrong arm (low confidence).
+- Max reach-back in `gaithersburg_lh` is hidden behind the body (low confidence).
+- Hip and shoulder onsets are late, because rotation near the throw line is invisible in 2D.
+- One throw per clip is assumed, and a clip without a throw can only fail if nothing looks like one.
+
+### Next (Stage 5)
+Motion Signature, Streamlit annotation, evaluation metrics, reproducibility check.

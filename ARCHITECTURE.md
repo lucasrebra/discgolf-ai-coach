@@ -1,7 +1,7 @@
 # Architecture: Motion Understanding Engine
 
-Status: **Stages 1 to 3 implemented** (foundation, video ingestion, raw pose,
-quality checks, cleaning, filtering, normalization, features, plots). Sections marked *(planned)* describe the design that later
+Status: **Stages 1 to 4 implemented** (foundation, video ingestion, raw pose,
+quality checks, cleaning, filtering, normalization, features, plots, events and phases). Sections marked *(planned)* describe the design that later
 stages implement. Update them as they are built.
 
 ## 1. Principles that shape the design
@@ -30,9 +30,9 @@ video file (referenced by path + sha256, never copied)
   ├─ pose.process_pose ─────────────► FilteredPose + validity        (filtered_pose.json)
   ├─ pose.normalization ────────────► global + body-relative coords  (normalized_pose.json)
   ├─ biomechanics.features ─────────► FeatureSeries[]                (features.json, features.csv)
-  ├─ segmentation.HeuristicSegmenter► SegmentationResult             (predicted_*.json)         (planned, Stage 4)
+  ├─ segmentation.HeuristicSegmenter► SegmentationResult             (predicted_events.json, predicted_phases.json)
   ├─ signature ─────────────────────► MotionSignature                (motion_signature.json)    (planned, Stage 5)
-  └─ visualization ─────────────────► annotated_video.mp4, filtered_video.mp4, plots/features.png; timeline.png (planned, Stage 4)
+  └─ visualization ─────────────────► annotated_video.mp4, filtered_video.mp4, segmented_video.mp4, plots/features.png, plots/timeline.png
 
 annotation tool (Streamlit) ── reads predictions, writes ONLY manual_annotations.json         (planned, Stage 5)
 evaluation ── compares predictions vs manual annotations across a dataset                     (planned, Stage 5)
@@ -42,7 +42,7 @@ evaluation ── compares predictions vs manual annotations across a dataset   
 
 | Module | Responsibility | Status |
 |---|---|---|
-| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.3.0) |
+| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.4.0) |
 | `motion_engine/config.py` | Typed config, YAML layering, SHA-256 for provenance | done |
 | `motion_engine/io.py` | Atomic JSON writes, environment capture | done |
 | `motion_engine/video_processing/video_metadata.py` | ffprobe probing, PTS timeline, rotation, VFR stats | done |
@@ -50,11 +50,11 @@ evaluation ── compares predictions vs manual annotations across a dataset   
 | `motion_engine/video_processing/quality_assessment.py` | FPS, VFR, dropped frames, resolution, duration, blur indicator | done (video part) |
 | `motion_engine/pose/` | `PoseEstimator` ABC, MediaPipe implementation, pose-quality checks, latency benchmark, cleaning, filtering, normalization | done |
 | `motion_engine/biomechanics/` | Feature series: wrist position and speed, 2D joint angles, rotation proxies, trunk lean | done (first set) |
-| `motion_engine/segmentation/` | Candidate detectors, temporal constraints, confidence, phases | planned |
-| `motion_engine/visualization/` | Skeleton overlay, feature plots; timeline planned | partial |
+| `motion_engine/segmentation/` | `Segmenter` ABC, release-anchored heuristic, confidence, phases | done (heuristic 0.1.0) |
+| `motion_engine/visualization/` | Skeleton overlay, feature plots, throw timeline | done |
 | `motion_engine/annotation/` | Streamlit annotation app | planned |
 | `motion_engine/evaluation/` | Event/phase metrics with tolerances | planned |
-| `app.py` | CLI: `ingest`, `pose`, `features`, `benchmark` now; `analyze`, `annotate`, `evaluate` later | partial |
+| `app.py` | CLI: `ingest`, `pose`, `features`, `segment`, `benchmark` now; `analyze`, `annotate`, `evaluate` later | partial |
 
 ## 4. Temporal model
 
@@ -115,7 +115,23 @@ Design decisions:
 - `ManualAnnotation`: separate file; can mark an event as `absent` or `uncertain`; references the prediction version it was based on.
 - `MotionSignature`: aggregates all of the above plus `ProcessingMetadata` (engine, schema and config versions, config hash, environment).
 
-## 7. Temporal segmentation strategy *(planned, Stage 4)*
+## 7. Temporal segmentation strategy
+
+**Implemented version** (`segmentation/heuristic.py`). It simplifies the original design kept below:
+- Release is the anchor: a local maximum of forward wrist position while the shoulder line opens.
+  Peak wrist speed is not used as the anchor, because in 2D it often falls in the follow-through.
+- Each release candidate gets a full hypothesis (other events searched in the windows that a throw
+  allows relative to it). The hypothesis with the highest summed score wins. This replaces the
+  DP/beam search. Ordering is therefore mostly built into the search windows.
+- Plant contact = the stance stops widening. Foot speed is not used, since camera pan corrupts it.
+- X-step = the feet cross along the throw direction before the plant.
+- Soft expectations that fail are listed in `constraint_violations` and lower confidence.
+- Acceleration starts at the final rise of forward wrist speed, not at shoulder onset.
+- Confidence = score × signal validity × frame-rate factor × violation penalty. Uncalibrated.
+- Requires known handedness and throw direction. Otherwise every item is `failed` with a reason.
+
+### Original design
+
 
 Two layers, mirroring the requirement that phases ≠ events:
 

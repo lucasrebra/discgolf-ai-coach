@@ -92,6 +92,22 @@ def compute_features(track: PoseTrack, norm: NormalizedPose, body: np.ndarray,
                 < cfg.min_segment_length)
 
     first, second = sides.values()
+    if directed:
+        feet = [f"{first}_ankle", f"{second}_ankle"]
+        i, j = (LANDMARK_INDEX[n] for n in feet)
+        add("foot_lead_forward", up[:, i, 0] - up[:, j, 0], "torso_lengths", "body_relative_2d",
+            MeasurementKind.OBSERVED, feet,
+            "how far the throwing-side ankle is ahead of the other along the throw (negative = feet crossed)",
+            [_PROJECTED])
+    limbs = [f"{s}_{p}" for s in ("left", "right") for p in ("shoulder", "elbow", "wrist", "knee", "ankle")]
+    speeds = np.stack([np.linalg.norm(derivative(track.ts, up[:, LANDMARK_INDEX[n]],
+                                                 track.breaks[:, LANDMARK_INDEX[n]]), axis=1) for n in limbs])
+    complete = np.isfinite(speeds).all(axis=0)
+    activity = np.full(len(track.ts), np.nan)
+    activity[complete] = np.median(speeds[:, complete], axis=0)
+    add("body_activity", activity, "torso_lengths/s", "body_relative_2d", MeasurementKind.OBSERVED, [*limbs, *hips],
+        "median speed of shoulders, elbows, wrists, knees and ankles relative to the pelvis",
+        [_PROJECTED, "walking at constant pace still counts as activity"], differentiated=True)
     for part in ("shoulder", "hip"):
         names = [f"{first}_{part}", f"{second}_{part}"]
         i, j = (LANDMARK_INDEX[n] for n in names)

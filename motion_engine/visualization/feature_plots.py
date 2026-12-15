@@ -44,14 +44,16 @@ def _panels(names: set[str]) -> list[tuple[str, str, list[tuple[str, str]]]]:
     return [(t, u, [s for s in ss if s[0] in names]) for t, u, ss in panels if any(s[0] in names for s in ss)]
 
 
-def _strip(reader: VideoReader, seq: PoseSequence, size: int = 260) -> list[tuple[float, np.ndarray]]:
+def film_strip(reader: VideoReader, seq: PoseSequence, frames: Optional[list[int]] = None,
+               size: int = 260) -> list[tuple[float, np.ndarray]]:
+    """Person-centred crops with the skeleton, at ``frames`` or evenly spaced."""
     px = image_px(seq)
     centre = pelvis(px)[:, 0]
     height = np.nanmedian(px[..., 1].max(axis=1) - px[..., 1].min(axis=1))
     half = int(max(40, 0.85 * height)) if np.isfinite(height) else min(reader.metadata.display_height // 2, 400)
     h, w = reader.metadata.display_height, reader.metadata.display_width
     half = min(half, h // 2, w // 2)
-    wanted, out = set(reader.sample_indices(STRIP_FRAMES)), []
+    wanted, out = set(reader.sample_indices(STRIP_FRAMES) if frames is None else frames), []
     last = np.array([w / 2, h / 2])
     for fr in reader:
         if np.isfinite(centre[fr.index]).all():
@@ -72,7 +74,7 @@ def plot_features(series: list[FeatureSeries], path: Path, title: str, reader: O
     by_name = {s.spec.name: s for s in series}
     raw_by_name = {s.spec.name: s for s in raw or []}
     panels = _panels(set(by_name))
-    strip = _strip(reader, seq) if reader is not None and seq is not None else []
+    strip = film_strip(reader, seq) if reader is not None and seq is not None else []
     rows = [1.25] * bool(strip) + [1.5] * len(panels)
     with plt.rc_context({"font.family": "sans-serif", "font.size": 10, "text.color": INK,
                          "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED}):

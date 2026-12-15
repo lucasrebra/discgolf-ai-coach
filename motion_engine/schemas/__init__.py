@@ -25,6 +25,8 @@ from .segmentation import (
     EventName,
     Phase,
     PhaseName,
+    PredictedEvents,
+    PredictedPhases,
     SegmentationResult,
 )
 from .signature import MotionSignature, ProcessingMetadata, TemporalRelationship

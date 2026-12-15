@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from typing import Optional
 
 import cv2
 import numpy as np
@@ -69,16 +70,17 @@ def output_schedule(timeline: FrameTimeline, meta: VideoMetadata) -> tuple[float
     return fps, repeats + [1] * bool(ts)
 
 
-def _text(image: np.ndarray, text: str) -> None:
+def _text(image: np.ndarray, text: str, line: int = 0) -> None:
     scale = min(image.shape[:2]) / 900
-    org = (round(20 * scale), round(45 * scale))
+    org = (round(20 * scale), round((45 + 48 * line) * scale))
     for colour, t in (((0, 0, 0), 5), ((255, 255, 255), 2)):
         cv2.putText(image, text, org, cv2.FONT_HERSHEY_SIMPLEX, 1.2 * scale, colour,
                     max(1, round(t * scale)), cv2.LINE_AA)
 
 
-def write_overlay_video(reader: VideoReader, seq: PoseSequence, path: Path, low_visibility: float = 0.5) -> None:
-    """Re-decode the source and write an H.264 overlay (needs ffmpeg)."""
+def write_overlay_video(reader: VideoReader, seq: PoseSequence, path: Path, low_visibility: float = 0.5,
+                        captions: Optional[list[str]] = None) -> None:
+    """Re-decode the source and write an H.264 overlay (needs ffmpeg). ``captions``: one per frame."""
     px = image_px(seq)
     fps, repeats = output_schedule(reader.timeline, reader.metadata)
     w, h = reader.metadata.display_width, reader.metadata.display_height
@@ -99,6 +101,8 @@ def write_overlay_video(reader: VideoReader, seq: PoseSequence, path: Path, low_
                     draw_skeleton(img, px[fr.index], v, low_visibility)
                 label = f"frame {fr.index}  t={fr.timestamp_s:.3f}s"
                 _text(img, label if seq.detected[fr.index] else label + "  NO POSE")
+                if captions and captions[fr.index]:
+                    _text(img, captions[fr.index], line=1)
                 for _ in range(repeats[fr.index]):
                     proc.stdin.write(img.tobytes())
         finally:

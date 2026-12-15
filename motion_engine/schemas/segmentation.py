@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 from pydantic import Field, model_validator
 
-from .common import DetectionStatus, MeasurementKind, StrictModel
+from .common import SCHEMA_VERSION, DetectionStatus, MeasurementKind, StrictModel
 
 
 class PhaseName(str, Enum):
@@ -105,3 +105,25 @@ class SegmentationResult(StrictModel):
     phases: list[Phase]
     failure_reason: Optional[str] = None  # set when segmentation as a whole could not run
     debug: dict[str, Any] = Field(default_factory=dict)
+
+
+class _Prediction(StrictModel):
+    schema_version: str = SCHEMA_VERSION
+    source_video_sha256: str
+    config_sha256: str
+    segmenter: str
+    segmenter_version: str
+    failure_reason: Optional[str] = None
+
+
+class PredictedEvents(_Prediction):
+    """predicted_events.json. Written once; corrections go to manual_annotations.json."""
+
+    events: list[Event]
+    debug: dict[str, Any] = Field(default_factory=dict)
+
+
+class PredictedPhases(_Prediction):
+    """predicted_phases.json. Written once. Phases may overlap or be absent."""
+
+    phases: list[Phase]

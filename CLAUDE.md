@@ -43,7 +43,7 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
       pose-quality checks, benchmark command)
 - [x] Stage 3: cleaning, filtering (none / moving average / Savitzky–Golay / One Euro; zero-phase; gap
       flags), normalization (§5), features, plots
-- [ ] Stage 4: candidate events → constraint resolution → phases; confidence; timeline plot
+- [x] Stage 4: candidate events → constraint resolution → phases; confidence; timeline plot
 - [ ] Stage 5: Motion Signature, Streamlit annotation, evaluation metrics, reproducibility check
 - [ ] Stage 6: `analyze` end to end, docs, acceptance-criteria review
 
@@ -51,9 +51,11 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
 - `datasets/raw/` (gitignored) has 3 public 30 FPS clips for development only; see its SOURCES.md.
   Still needed: own throws at 60+ FPS, static camera, true side view, standstill.
 - Arm features around release are unreliable: some arm swaps and wrong elbows survive cleaning,
-  not all of them flagged. Stage 4 must use validity and must not assume peak wrist speed
-  happens before release (in 2D the follow-through can be faster).
-- Pose-quality and cleaning thresholds are untuned; they were set while looking at 3 clips.
+  not all of them flagged. In 2D the follow-through can be faster than the pull, so peak wrist
+  speed is not a release cue.
+- Segmentation is unvalidated and its confidences are uncalibrated. Hip and shoulder onsets are
+  late 2D proxies: do not use their order or spacing.
+- Pose-quality, cleaning and segmentation thresholds are untuned; they were set while looking at 3 clips.
 - `global_body_scaled` assumes a static camera. Camera motion is neither measured nor detected.
 - Quality FPS check uses average FPS. Add minimum local FPS for VFR clips.
 - Blur threshold (50 at 640 px width) is an untuned placeholder.

@@ -5,6 +5,7 @@ Commands available so far (see README.md):
   ingest     Probe a video, extract metadata/timestamps and assess recording quality.
   pose       Estimate raw pose for an ingested throw, check it and draw an overlay video.
   features   Clean, filter and normalize the raw pose; compute feature series and plots.
+  segment    Estimate events and phases of the throw from its features.
   benchmark  Measure pose latency of the available models on a video.
 """
 
@@ -200,12 +201,73 @@ def cmd_features(args: argparse.Namespace) -> int:
     if reader is not None:
         write_overlay_video(reader, filtered.image, out / "filtered_video.mp4", cfg.cleaning.low_visibility)
 
+    predicted = out / "predicted_events.json"
+    if predicted.exists() and read_json(predicted)["config_sha256"] != cfg.sha256():
+        print("  note: the existing predictions were made from features with another config", file=sys.stderr)
     print(f"{context.throw_id}: throwing side {norm.throwing_side}, direction {norm.throw_direction} "
           f"({norm.throw_direction_source}), filter {filtered.filter_method}")
     for c in filtered.corrections:
         a, b = c.frame_range
         what = c.landmarks[0] if len(c.landmarks) == 1 else ("legs" if "left_hip" in c.landmarks else "arms")
         print(f"  {c.kind}: {what}, frame {a}" + (f"-{b}" if b != a else ""))
+    print(f"wrote {out}/")
+    return 0
+
+
+def cmd_segment(args: argparse.Namespace) -> int:
+    from motion_engine.schemas import FeatureSet, FilteredPose, PredictedEvents, PredictedPhases
+    from motion_engine.segmentation import HeuristicSegmenter
+    from motion_engine.visualization import phase_captions, plot_timeline, write_overlay_video
+
+    src = Path(args.output)
+    out = src / "segmentations" / args.tag if args.tag else src
+    for name in ("predicted_events.json", "predicted_phases.json"):
+        if (out / name).exists():
+            raise CommandError(f"{out / name} already exists and is never overwritten; use --tag NAME for another run")
+    if not (src / "features.json").is_file():
+        raise CommandError(f"{src} has no features.json; run features first")
+    cfg = load_config(src / "features_config.yaml")
+    features = FeatureSet.model_validate(read_json(src / "features.json"))
+    if features.schema_version != SCHEMA_VERSION or features.config_sha256 != cfg.sha256():
+        raise CommandError(f"{src} has features from another schema or config version; run features again")
+    info = read_json(src / "metadata.json")
+    context = ThrowContext.model_validate(info["context"])
+    meta = VideoMetadata.model_validate(info["video"])
+
+    result = HeuristicSegmenter(cfg.segmentation).segment(features, context)
+    common = dict(source_video_sha256=features.source_video_sha256, config_sha256=cfg.sha256(),
+                  segmenter=result.segmenter, segmenter_version=result.segmenter_version,
+                  failure_reason=result.failure_reason)
+    # Serialise both before writing either: these files cannot be replaced afterwards.
+    events = PredictedEvents(events=result.events, debug=result.debug, **common).model_dump(mode="json")
+    phases = PredictedPhases(phases=result.phases, **common).model_dump(mode="json")
+    write_json(out / "predicted_events.json", events)
+    write_json(out / "predicted_phases.json", phases)
+    if result.failure_reason:
+        print(f"{context.throw_id}: could not segment: {result.failure_reason}", file=sys.stderr)
+        return 1
+
+    reader = None
+    if Path(meta.path).is_file() and probe_video(meta.path)[0].sha256 == features.source_video_sha256:
+        timeline = FrameTimeline.model_validate(read_json(src / "frame_timeline.json"))
+        reader = VideoReader(meta.path, meta, timeline, cfg.ingestion.frame_count_tolerance)
+    pose = FilteredPose.model_validate(read_json(src / "filtered_pose.json"))
+    plot_timeline(result, features.series, out / "plots" / "timeline.png", context.throw_id, reader, pose.image)
+    if reader is not None:
+        write_overlay_video(reader, pose.image, out / "segmented_video.mp4", cfg.cleaning.low_visibility,
+                            phase_captions(result.phases, features.series[0].timestamps_s))
+
+    print(f"{context.throw_id}: events (uncalibrated confidence)")
+    for e in sorted(result.events, key=lambda e: (e.time_s is None, e.time_s or 0)):
+        if e.time_s is None or e.window_s is None:
+            print(f"  {e.name.value:24s} {e.status.value}")
+        else:
+            print(f"  {e.name.value:24s} {e.time_s:.2f} s [{e.window_s[0]:.2f}, {e.window_s[1]:.2f}]  "
+                  f"{e.confidence:.2f} {e.status.value}" + "".join(f"  ! {v}" for v in e.constraint_violations))
+    print("phases")
+    for p in result.phases:
+        when = "" if p.start_s is None else f"{p.start_s:.2f}-{p.end_s:.2f} s  {p.confidence:.2f} "
+        print(f"  {p.name.value:24s} {when}{p.status.value}")
     print(f"wrote {out}/")
     return 0
 
@@ -261,6 +323,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--throw-direction", choices=["left", "right"],
                    help="image side the throw goes to (estimated from the stance if omitted)")
     p.set_defaults(func=cmd_features)
+
+    p = sub.add_parser("segment", help="estimate events and phases from the features")
+    p.add_argument("--output", required=True, type=Path, help="directory that contains features.json")
+    p.add_argument("--tag", help="write to segmentations/TAG/ instead, to keep an earlier prediction")
+    p.set_defaults(func=cmd_segment)
 
     p = sub.add_parser("benchmark", help="measure pose latency on a video")
     p.add_argument("--video", required=True, type=Path)

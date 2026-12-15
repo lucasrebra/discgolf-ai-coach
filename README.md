@@ -5,8 +5,8 @@ interpretable description of the movement: pose, biomechanical time series, and
 motion phases and events with explicit uncertainty. It runs locally on CPU with
 open-source components only.
 
-> **Status: Sprint 1, Stage 3 of 6.** Video ingestion, quality checks, pose estimation,
-> filtering, feature time series and plots work. Segmentation into phases, annotation and
+> **Status: Sprint 1, Stage 4 of 6.** Video ingestion, quality checks, pose estimation,
+> filtering, feature time series, and estimated events and phases work. Annotation and
 > evaluation are not implemented yet. See `CLAUDE.md` for progress.
 >
 > The engine measures movement; it does **not** judge technique. Nothing it outputs
@@ -86,6 +86,21 @@ python app.py features --output outputs/throw_0001   # add --throw-direction lef
 
 These files are derived and are replaced when the command runs again. Lengths are in torso
 lengths, not metres. Handedness must be given at `ingest` to get `throwing_*` series.
+
+### `segment`: events and phases
+
+```bash
+python app.py segment --output outputs/throw_0001    # --tag NAME keeps an earlier prediction
+```
+
+| File | Contents |
+|---|---|
+| `plots/timeline.png` | key frames, phases, events with their plausible interval, wrist signals |
+| `segmented_video.mp4` | skeleton with the current phase(s); `?` = low confidence |
+| `predicted_events.json`, `predicted_phases.json` | status, time, window, confidence, method, candidates. Never overwritten |
+
+Needs the handedness given at `ingest`. Events that are not in the clip are reported as `missing`.
+Confidence ranks results. It is not a probability. Release is always an estimate, since the disc is not tracked.
 
 ### `benchmark`: pose latency
 

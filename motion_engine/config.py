@@ -81,6 +81,32 @@ class NormalizationConfig(StrictModel):
     min_direction_agreement: float = 0.75
 
 
+class SegmentationConfig(StrictModel):
+    """Heuristic, untuned. Seconds, torso lengths or degrees; never frames."""
+
+    min_prominence: float = 0.02
+    min_shoulder_opening: float = 0.3
+    opening_window_s: float = 0.2
+    reach_back_to_release_s: tuple[float, float] = (0.07, 1.0)
+    min_reach_back_depth: float = 0.2
+    reach_back_search_s: float = 1.0
+    onset_fraction: float = 0.1
+    plant_search_s: float = 0.8
+    plant_stance_fraction: float = 0.95
+    min_stance_growth: float = 0.25
+    min_cross_step: float = 0.1
+    x_step_search_s: float = 1.5
+    min_elbow_flexion_deg: float = 20.0
+    min_pull_speed: float = 3.0
+    acceleration_fraction: float = 0.25
+    peak_after_release_s: float = 0.15
+    follow_through_search_s: float = 1.0
+    min_follow_through: float = 0.3
+    quiet_activity_fraction: float = 0.1
+    quiet_duration_s: float = 0.15
+    min_detected_confidence: float = 0.4
+
+
 class QualityConfig(StrictModel):
     min_fps_critical: float = 24.0
     min_fps_recommended: float = 60.0
@@ -92,7 +118,7 @@ class QualityConfig(StrictModel):
 
 
 class ProcessingConfig(StrictModel):
-    config_version: str = "0.3.0"
+    config_version: str = "0.4.0"
     ingestion: IngestionConfig = Field(default_factory=IngestionConfig)
     quality: QualityConfig = Field(default_factory=QualityConfig)
     pose: PoseConfig = Field(default_factory=PoseConfig)
@@ -100,6 +126,7 @@ class ProcessingConfig(StrictModel):
     filtering: FilterConfig = Field(default_factory=FilterConfig)
     normalization: NormalizationConfig = Field(default_factory=NormalizationConfig)
     features: FeatureConfig = Field(default_factory=FeatureConfig)
+    segmentation: SegmentationConfig = Field(default_factory=SegmentationConfig)
 
     def sha256(self) -> str:
         canonical = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
