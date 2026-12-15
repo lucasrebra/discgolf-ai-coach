@@ -259,3 +259,6 @@ The original acceptance criteria are not stored in the repo, so this uses the ru
 
 ### Next
 Annotate the new clips, then add own throws at 60+ FPS. After that, work on the release estimate.
+
+### Added after the review
+- The annotation page is in Spanish. Files, schema names and the command line stay in English.

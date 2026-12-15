@@ -11,7 +11,7 @@ from streamlit.testing.v1 import AppTest
 
 import app
 from motion_engine.annotation import AnnotationConflict, load_annotation, new_annotation, save_annotation
-from motion_engine.annotation.store import order_problems, put_event, put_phase, unlabelled
+from motion_engine.annotation.store import DEFINITIONS, NAMES, order_problems, put_event, put_phase, unlabelled
 from motion_engine.evaluation import EvaluationConfig, ThrowPair, evaluate
 from motion_engine.evaluation.metrics import interval_iou
 from motion_engine.io import read_json, write_json
@@ -177,7 +177,7 @@ def test_store_protects_other_work(outputs):
     with pytest.raises(AnnotationConflict, match="ana"):
         save_annotation(d, new_annotation(d, "bob"))
     save_annotation(d, first)
-    with pytest.raises(AnnotationConflict, match="changed"):
+    with pytest.raises(AnnotationConflict, match="ha cambiado"):
         save_annotation(d, first)  # stale copy
 
 
@@ -186,7 +186,7 @@ def test_completeness_and_order():
     ann = put_event(ann, AnnotatedEvent(name=E.RELEASE_ESTIMATED, time_s=1.0))
     assert ann.status == AnnotationStatus.IN_PROGRESS  # edits reopen it
     ann = put_event(ann, AnnotatedEvent(name=E.MAX_REACH_BACK, time_s=1.5))
-    assert order_problems(ann) == ["max_reach_back is after release_estimated"]
+    assert order_problems(ann) == ["«Reach back máximo» está después de «Suelta del disco (release)»"]
     ann = put_phase(ann, AnnotatedPhase(name=P.X_STEP, start_s=0.1))
     assert "x_step" in unlabelled(ann) and "release_estimated" not in unlabelled(ann)
 
@@ -198,7 +198,7 @@ def test_annotation_tool_end_to_end(outputs, capsys):
     assert not at.exception and not (d / "manual_annotations.json").exists()
     at.text_input(key="annotator").set_value("ana").run()
     assert not at.exception
-    assert not any("predicted" in m.value for m in at.markdown)  # blind by default
+    assert not any("predicho" in m.value for m in at.markdown)  # blind by default
     at.slider(key="frame").set_value(50).run()  # second chunk
     at.button(key="step1").click().run()
     at.button(key="set_release_estimated").click().run()
@@ -213,10 +213,11 @@ def test_annotation_tool_end_to_end(outputs, capsys):
     for ph in (P.RUN_UP, P.X_STEP):
         at.button(key=f"absent_{ph.value}").click().run()
     assert app.main(["evaluate", "--outputs", str(outputs)]) == 2  # not complete yet
-    next(b for b in at.button if b.label == "Mark as complete").click().run()
+    next(b for b in at.button if b.label == "Marcar como completo").click().run()
     assert not at.exception and load_annotation(d).status == AnnotationStatus.COMPLETE
     at.toggle(key="show_predictions").set_value(True).run()
     assert not at.exception and load_annotation(d).based_on_prediction
+    assert at.toggle(key="show_predictions").value and set(NAMES) == set(DEFINITIONS) >= set(E)
     assert {p: p.read_bytes() for p in before} == before  # nothing else was touched
 
     capsys.readouterr()

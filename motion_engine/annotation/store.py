@@ -16,20 +16,37 @@ ANNOTATION_FILE = "manual_annotations.json"
 # The other phases follow from the events.
 ANNOTATED_PHASES = (P.RUN_UP, P.X_STEP)
 
+# Texts of the tool, in Spanish. Stored files keep the English names of the schema.
+NAMES: dict[E | P, str] = {
+    E.MOVEMENT_START: "Inicio del movimiento",
+    E.REACH_BACK_START: "Inicio del reach back",
+    E.MAX_REACH_BACK: "Reach back máximo",
+    E.PLANT_FOOT_CONTACT: "Apoyo del pie delantero",
+    E.HIP_ROTATION_ONSET: "Empieza a girar la cadera",
+    E.SHOULDER_ROTATION_ONSET: "Empiezan a girar los hombros",
+    E.POWER_POCKET: "Power pocket",
+    E.PEAK_WRIST_SPEED: "Máxima velocidad de la mano",
+    E.RELEASE_ESTIMATED: "Suelta del disco (release)",
+    E.MAX_FOLLOW_THROUGH: "Follow through máximo",
+    E.MOVEMENT_END: "Fin del movimiento",
+    P.RUN_UP: "Carrera previa (run up)",
+    P.X_STEP: "Cruce de pies (X-step)",
+}
+
 DEFINITIONS: dict[E | P, str] = {
-    E.MOVEMENT_START: "First frame of the movement that leads into the throw, after standing still.",
-    E.REACH_BACK_START: "The disc starts its final trip backwards, away from the target.",
-    E.MAX_REACH_BACK: "The throwing hand is furthest from the target, just before it comes forward.",
-    E.PLANT_FOOT_CONTACT: "First frame where the front foot touches the ground for the final stance.",
-    E.HIP_ROTATION_ONSET: "The hips start turning towards the target. Mark uncertain if you are guessing.",
-    E.SHOULDER_ROTATION_ONSET: "The shoulders start turning towards the target. Mark uncertain if you are guessing.",
-    E.POWER_POCKET: "The disc is close to the chest with the elbow most bent, during the pull.",
-    E.PEAK_WRIST_SPEED: "The throwing hand moves fastest during the pull. Hard to see: often uncertain.",
-    E.RELEASE_ESTIMATED: "First frame where the disc is clearly separated from the hand.",
-    E.MAX_FOLLOW_THROUGH: "The throwing arm has swung as far as it goes after the release.",
-    E.MOVEMENT_END: "The body is still again, or only walking away.",
-    P.RUN_UP: "Steps towards the target before the X-step.",
-    P.X_STEP: "From when the rear foot starts moving past the front foot until the feet are uncrossed.",
+    E.MOVEMENT_START: "Primer fotograma del movimiento que lleva al lanzamiento, después de estar quieto.",
+    E.REACH_BACK_START: "El disco empieza su último viaje hacia atrás, alejándose del objetivo.",
+    E.MAX_REACH_BACK: "La mano que lanza está lo más lejos posible del objetivo, justo antes de venir hacia delante.",
+    E.PLANT_FOOT_CONTACT: "Primer fotograma en que el pie delantero toca el suelo en el apoyo final.",
+    E.HIP_ROTATION_ONSET: "La cadera empieza a girar hacia el objetivo. Si lo estás adivinando, márcalo como dudoso.",
+    E.SHOULDER_ROTATION_ONSET: "Los hombros empiezan a girar hacia el objetivo. Si lo estás adivinando, márcalo como dudoso.",
+    E.POWER_POCKET: "El disco está pegado al pecho y el codo en su punto más doblado, durante el tirón.",
+    E.PEAK_WRIST_SPEED: "La mano que lanza va a su máxima velocidad durante el tirón. Cuesta verlo: suele ser dudoso.",
+    E.RELEASE_ESTIMATED: "Primer fotograma en que el disco está claramente separado de la mano.",
+    E.MAX_FOLLOW_THROUGH: "El brazo que lanza ha llegado al final de su giro después de soltar el disco.",
+    E.MOVEMENT_END: "El cuerpo vuelve a estar quieto, o solo se aleja andando.",
+    P.RUN_UP: "Pasos hacia el objetivo antes del cruce de pies.",
+    P.X_STEP: "Desde que el pie de atrás empieza a adelantar al de delante hasta que los pies se descruzan.",
 }
 
 
@@ -60,9 +77,9 @@ def save_annotation(throw_dir: Path, ann: ManualAnnotation) -> ManualAnnotation:
     """Write and return the stored version. Refuses to replace work it has not seen."""
     existing = load_annotation(throw_dir)
     if existing is not None and existing.annotator_id != ann.annotator_id:
-        raise AnnotationConflict(f"already annotated by {existing.annotator_id}")
+        raise AnnotationConflict(f"este lanzamiento ya lo ha anotado {existing.annotator_id}")
     if existing is not None and (existing.created_at, existing.updated_at) != (ann.created_at, ann.updated_at):
-        raise AnnotationConflict("the file changed since it was loaded; reload the page")
+        raise AnnotationConflict("el archivo ha cambiado desde que se abrió; recarga la página")
     stored = ann.model_copy(update={"updated_at": datetime.now(timezone.utc).isoformat()})
     write_json(throw_dir / ANNOTATION_FILE, stored)
     return stored
@@ -94,6 +111,6 @@ def order_problems(ann: ManualAnnotation) -> list[str]:
     chain = [E.MOVEMENT_START, E.REACH_BACK_START, E.MAX_REACH_BACK, E.RELEASE_ESTIMATED, E.MAX_FOLLOW_THROUGH,
              E.MOVEMENT_END]
     present = [n for n in chain if n in t]
-    out = [f"{a.value} is after {b.value}" for a, b in zip(present, present[1:]) if t[a] > t[b]]
-    return out + [f"{p.name.value} ends before it starts" for p in ann.phases
+    out = [f"«{NAMES[a]}» está después de «{NAMES[b]}»" for a, b in zip(present, present[1:]) if t[a] > t[b]]
+    return out + [f"«{NAMES[p.name]}» termina antes de empezar" for p in ann.phases
                   if p.start_s is not None and p.end_s is not None and p.end_s < p.start_s]

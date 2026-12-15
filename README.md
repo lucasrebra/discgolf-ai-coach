@@ -139,9 +139,9 @@ key events, all series, quality and processing details. Missing values stay `nul
 python app.py annotate          # opens http://127.0.0.1:8501, reachable from this machine only
 ```
 
-Choose a throw, type an annotator id, step through the frames and press **Set** on each event.
-Hover over the question marks for definitions. Mark what is not in the clip as **Absent**, and
-guesses as **Unsure**. Then press **Mark as complete**. Labels go to `manual_annotations.json`.
+The page is in Spanish. Choose a throw, type a nickname, step through the frames and press **Aquí**
+(here) on each event. Hover over the question marks for definitions. Mark what is not in the clip as
+**No sale** (absent), and guesses as **Dudoso** (unsure). Then press **Marcar como completo**. Labels go to `manual_annotations.json`.
 Label *before* looking at the predictions, the timeline plot or the segmented video.
 
 ### `evaluate`: how wrong are the predictions?

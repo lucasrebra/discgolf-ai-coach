@@ -1,7 +1,7 @@
 """Streamlit annotation tool. Start it with ``python app.py annotate``.
 
 Predictions are hidden by default, so labels can be used to measure error.
-Showing them is recorded in the annotation.
+Showing them is recorded in the annotation. The interface is in Spanish; stored names are not.
 """
 
 from __future__ import annotations
@@ -18,8 +18,8 @@ import cv2
 import streamlit as st
 
 from motion_engine.annotation.store import (
-    ANNOTATED_PHASES, DEFINITIONS, AnnotationConflict, list_throws, load_annotation, new_annotation, order_problems,
-    prediction_id, put_event, put_phase, save_annotation, unlabelled,
+    ANNOTATED_PHASES, DEFINITIONS, NAMES, AnnotationConflict, list_throws, load_annotation, new_annotation,
+    order_problems, prediction_id, put_event, put_phase, save_annotation, unlabelled,
 )
 from motion_engine.io import read_json
 from motion_engine.schemas import (
@@ -29,9 +29,11 @@ from motion_engine.video_processing import VideoReader
 
 CHUNK = 48
 MAX_SIDE = 1000
+STATUS = {AnnotationStatus.NONE: "Sin empezar", AnnotationStatus.IN_PROGRESS: "En curso", AnnotationStatus.COMPLETE: "Completo",
+          AnnotationStatus.REVIEWED: "Revisado"}
 
 
-@st.cache_data(max_entries=6, show_spinner="Reading video…")
+@st.cache_data(max_entries=6, show_spinner="Leyendo el vídeo…")
 def load_chunk(throw_dir: str, chunk: int, sha256: str) -> list[bytes]:
     """JPEG frames of one chunk, decoded sequentially so that indices are exact."""
     d = Path(throw_dir)
@@ -45,32 +47,28 @@ def load_chunk(throw_dir: str, chunk: int, sha256: str) -> list[bytes]:
     return out
 
 
-def label(name: str) -> str:
-    return name.replace("_", " ").capitalize()
-
-
 def store(throw: Path, ann: ManualAnnotation) -> None:
     try:
         st.session_state["ann"] = save_annotation(throw, ann)
     except AnnotationConflict as e:
-        st.session_state["error"] = f"Not saved: {e}"
+        st.session_state["error"] = f"No se ha guardado: {e}"
 
 
 def main() -> None:
-    st.set_page_config(page_title="Throw annotation", layout="wide")
+    st.set_page_config(page_title="Anotar lanzamientos", layout="wide")
     root = Path(os.environ.get("MOTION_ENGINE_OUTPUTS", ROOT / "outputs"))
     throws = list_throws(root)
     if not throws:
-        st.info(f"No ingested throws in {root}. Run `python app.py ingest` first.")
+        st.info(f"No hay lanzamientos en {root}. Ejecuta antes `python app.py analyze`.")
         return
 
     with st.sidebar:
-        st.header("Throw annotation")
-        name = st.selectbox("Throw", [t.name for t in throws], key="throw")
-        annotator = st.text_input("Your annotator id", key="annotator", help="A pseudonym, not your real name.").strip()
+        st.header("Anotar lanzamientos")
+        name = st.selectbox("Lanzamiento", [t.name for t in throws], key="throw")
+        annotator = st.text_input("Tu apodo", key="annotator", help="Un apodo, no tu nombre real. Usa siempre el mismo.").strip()
     throw = root / name
     if not annotator:
-        st.info("Enter an annotator id in the sidebar to start.")
+        st.info("Escribe tu apodo en la barra lateral para empezar.")
         return
 
     if st.session_state.get("loaded") != (name, annotator):
@@ -79,7 +77,7 @@ def main() -> None:
         st.session_state.pop("error", None)
     ann: ManualAnnotation = st.session_state["ann"]
     if ann.annotator_id != annotator:
-        st.error(f"This throw was already annotated by “{ann.annotator_id}”. Use that id to edit it.")
+        st.error(f"Este lanzamiento ya lo ha anotado «{ann.annotator_id}». Usa ese apodo para editarlo.")
         return
     if error := st.session_state.pop("error", None):
         st.error(error)
@@ -99,20 +97,20 @@ def main() -> None:
 
     with st.sidebar:
         has_predictions = prediction_id(throw) is not None
-        st.toggle("Show predictions", key="show_predictions", on_change=shown, disabled=not has_predictions,
-                  help="Seeing them first biases your labels. Once shown, this is recorded for this throw.")
+        st.toggle("Mostrar predicciones", key="show_predictions", on_change=shown, disabled=not has_predictions,
+                  help="Verlas antes influye en tus marcas. Si las muestras, queda registrado en este lanzamiento.")
         if ann.based_on_prediction:
-            st.caption("Predictions were shown for this throw.")
+            st.caption("En este lanzamiento se han mostrado las predicciones.")
         left = unlabelled(ann)
         total = len(EventName) + len(ANNOTATED_PHASES)
-        st.progress((total - len(left)) / total, text=f"{total - len(left)} of {total} labelled")
-        st.write(f"Status: **{label(ann.status.value)}**")
-        st.button("Mark as complete", disabled=bool(left) or ann.status == AnnotationStatus.COMPLETE, type="primary",
+        st.progress((total - len(left)) / total, text=f"{total - len(left)} de {total} marcados")
+        st.write(f"Estado: **{STATUS.get(ann.status, ann.status.value)}**")
+        st.button("Marcar como completo", disabled=bool(left) or ann.status == AnnotationStatus.COMPLETE, type="primary",
                   on_click=lambda: store(throw, ann.model_copy(update={"status": AnnotationStatus.COMPLETE})),
-                  help="Available once every item has a time or is marked as not in the clip.")
+                  help="Se activa cuando todo tiene un tiempo o está marcado como «No sale».")
         for problem in order_problems(ann):
-            st.warning(label(problem))
-        st.caption("Every change is saved at once.")
+            st.warning(problem)
+        st.caption("Cada cambio se guarda al momento.")
 
     predicted = {}
     if st.session_state["show_predictions"] and has_predictions:
@@ -120,46 +118,46 @@ def main() -> None:
 
     video_col, label_col = st.columns([3, 2], gap="large")
     with video_col:
-        frame = st.slider("Frame", 0, len(ts) - 1, key="frame")
+        frame = st.slider("Fotograma", 0, len(ts) - 1, key="frame")
         for col, n in zip(st.columns(4), (-5, -1, 1, 5)):
-            col.button(f"{n:+d} frame" + ("s" if abs(n) > 1 else ""), on_click=step, args=(n,), key=f"step{n}",
+            col.button(f"{n:+d} fotograma" + ("s" if abs(n) > 1 else ""), on_click=step, args=(n,), key=f"step{n}",
                        width="stretch")
         if Path(meta.path).is_file():
             images = load_chunk(str(throw), frame // CHUNK, meta.sha256)
             if frame % CHUNK < len(images):
                 st.image(images[frame % CHUNK], width="stretch")
             else:
-                st.error("This frame could not be decoded.")
+                st.error("No se ha podido leer este fotograma.")
         else:
-            st.error(f"Source video not found: {meta.path}")
-        st.write(f"**{ts[frame]:.3f} s** · frame {frame} of {len(ts) - 1}")
+            st.error(f"No se encuentra el vídeo: {meta.path}")
+        st.write(f"**{ts[frame]:.3f} s** · fotograma {frame} de {len(ts) - 1}")
 
     now = ts[frame]
     # Fixed height: the list scrolls while the frame stays in view.
     with label_col, st.container(height=820, border=False):
-        st.subheader("Events")
-        st.caption("Set = happens in the frame shown. Absent = not in the clip. Unsure = keep it out of the error statistics.")
+        st.subheader("Eventos")
+        st.caption("Aquí = ocurre en el fotograma que ves. No sale = no aparece en el clip. Dudoso = no cuenta para medir el error.")
         done = {e.name: e for e in ann.events}
         for ev in EventName:
             cur = done.get(ev) or AnnotatedEvent(name=ev)
             key = ev.value
             with st.container(border=True):
-                state = ("not in the clip" if cur.absent else "—" if cur.time_s is None else f"{cur.time_s:.3f} s")
-                hint = f" · predicted {predicted[key]:.3f} s" if predicted.get(key) is not None else ""
-                st.markdown(f"**{label(key)}**: {state}{' (uncertain)' if cur.uncertain else ''}{hint}",
+                state = ("no sale en el clip" if cur.absent else "—" if cur.time_s is None else f"{cur.time_s:.3f} s")
+                hint = f" · predicho {predicted[key]:.3f} s" if predicted.get(key) is not None else ""
+                st.markdown(f"**{NAMES[ev]}**: {state}{' (dudoso)' if cur.uncertain else ''}{hint}",
                             help=DEFINITIONS[ev])
                 a, b, c, d = st.columns(4)
-                a.button("Set", key=f"set_{key}", width="stretch", on_click=lambda c=cur: store(
+                a.button("Aquí", key=f"set_{key}", width="stretch", on_click=lambda c=cur: store(
                     throw, put_event(ann, c.model_copy(update={"time_s": now, "absent": False}))))
-                b.button("Go to", key=f"go_{key}", width="stretch", disabled=cur.time_s is None, on_click=jump,
+                b.button("Ir", key=f"go_{key}", width="stretch", disabled=cur.time_s is None, on_click=jump,
                          args=(cur.time_s or 0.0,))
-                c.button("Absent", key=f"absent_{key}", width="stretch", on_click=lambda c=cur: store(
+                c.button("No sale", key=f"absent_{key}", width="stretch", on_click=lambda c=cur: store(
                     throw, put_event(ann, AnnotatedEvent(name=c.name, absent=True))))
-                d.button("Unsure", key=f"unsure_{key}", width="stretch", disabled=cur.time_s is None,
+                d.button("Dudoso", key=f"unsure_{key}", width="stretch", disabled=cur.time_s is None,
                          on_click=lambda c=cur: store(
                              throw, put_event(ann, c.model_copy(update={"uncertain": not c.uncertain}))))
-        st.subheader("Phases")
-        st.caption("The other phases follow from the events.")
+        st.subheader("Fases")
+        st.caption("Las demás fases se deducen de los eventos.")
         marked = {p.name: p for p in ann.phases}
         for ph in ANNOTATED_PHASES:
             cur_p = marked.get(ph) or AnnotatedPhase(name=ph)
@@ -167,14 +165,14 @@ def main() -> None:
             with st.container(border=True):
                 def show(t: float | None) -> str:
                     return "—" if t is None else f"{t:.3f} s"
-                state = "not in the clip" if cur_p.absent else f"{show(cur_p.start_s)} to {show(cur_p.end_s)}"
-                st.markdown(f"**{label(key)}**: {state}", help=DEFINITIONS[ph])
+                state = "no sale en el clip" if cur_p.absent else f"{show(cur_p.start_s)} a {show(cur_p.end_s)}"
+                st.markdown(f"**{NAMES[ph]}**: {state}", help=DEFINITIONS[ph])
                 a, b, c = st.columns(3)
-                a.button("Starts here", key=f"start_{key}", width="stretch", on_click=lambda p=cur_p: store(
+                a.button("Empieza", key=f"start_{key}", width="stretch", on_click=lambda p=cur_p: store(
                     throw, put_phase(ann, p.model_copy(update={"start_s": now, "absent": False}))))
-                b.button("Ends here", key=f"end_{key}", width="stretch", on_click=lambda p=cur_p: store(
+                b.button("Termina", key=f"end_{key}", width="stretch", on_click=lambda p=cur_p: store(
                     throw, put_phase(ann, p.model_copy(update={"end_s": now, "absent": False}))))
-                c.button("Absent", key=f"absent_{key}", width="stretch", on_click=lambda p=cur_p: store(
+                c.button("No sale", key=f"absent_{key}", width="stretch", on_click=lambda p=cur_p: store(
                     throw, put_phase(ann, AnnotatedPhase(name=p.name, absent=True))))
 
 
