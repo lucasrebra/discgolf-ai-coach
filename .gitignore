@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Large / personal data: never commit videos or generated outputs
+datasets/*
+!datasets/raw/
+datasets/raw/*
+!datasets/raw/.gitkeep
+outputs/**
+!outputs/.gitkeep
+*.mp4
+*.mov
+*.avi
+*.mkv
+
+# Downloaded models (fetch with scripts/download_models.sh)
+models/*.task
+
+.env
+.streamlit/secrets.toml

@@ -1,0 +1,15 @@
+# Direct dependencies, pinned to versions verified on Jetson (aarch64, Ubuntu 22.04,
+# Python 3.10) on 2026-12-15. Full transitive lock: requirements.lock
+#
+# NOTE: mediapipe hard-requires opencv-contrib-python. Do not also install
+# opencv-python or opencv-python-headless: they overwrite the same cv2 package.
+mediapipe==1.4.0
+opencv-contrib-python==5.1.0.95
+numpy==2.2.6
+scipy==1.15.3
+pandas==2.3.3
+matplotlib==3.10.9
+pydantic==2.14.4
+PyYAML==6.0.5
+streamlit==1.65.0
+pytest==9.2.0

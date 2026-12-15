@@ -1,0 +1,69 @@
+"""Pose sequences stored column-wise (frame x landmark x channel).
+
+Missing values are None (JSON null), never 0, so absence cannot be mistaken
+for a coordinate at the image origin.
+"""
+
+from __future__ import annotations
+
+from typing import Optional
+
+from pydantic import Field, model_validator
+
+from .common import SCHEMA_VERSION, StrictModel
+
+# MediaPipe Pose Landmarker topology (33 landmarks). Index = position in list.
+LANDMARK_NAMES: tuple[str, ...] = (
+    "nose", "left_eye_inner", "left_eye", "left_eye_outer", "right_eye_inner",
+    "right_eye", "right_eye_outer", "left_ear", "right_ear", "mouth_left",
+    "mouth_right", "left_shoulder", "right_shoulder", "left_elbow", "right_elbow",
+    "left_wrist", "right_wrist", "left_pinky", "right_pinky", "left_index",
+    "right_index", "left_thumb", "right_thumb", "left_hip", "right_hip",
+    "left_knee", "right_knee", "left_ankle", "right_ankle", "left_heel",
+    "right_heel", "left_foot_index", "right_foot_index",
+)
+N_LANDMARKS = len(LANDMARK_NAMES)
+LANDMARK_INDEX = {n: i for i, n in enumerate(LANDMARK_NAMES)}
+
+Vec = Optional[list[Optional[float]]]
+
+
+class PoseSequence(StrictModel):
+    """Raw or processed pose track for a single person.
+
+    Arrays are indexed [frame][landmark][channel]. A frame without a detection
+    has ``detected[f] == False`` and None entries.
+
+    coordinate_space describes what the numbers mean, e.g.
+      - "image_normalized": x,y in [0,1] of display frame; z relative depth (MediaPipe)
+      - "world_estimated_m": MediaPipe hip-centred world coords, metres, *unvalidated*
+    """
+
+    schema_version: str = SCHEMA_VERSION
+    estimator: str                        # e.g. "mediapipe_pose_landmarker"
+    estimator_version: str
+    model_name: str                       # e.g. "pose_landmarker_full"
+    coordinate_space: str
+    landmark_names: list[str] = Field(default_factory=lambda: list(LANDMARK_NAMES))
+    frame_indices: list[int]
+    timestamps_s: list[float]
+    detected: list[bool]
+    coords: list[list[Vec]]               # [F][L] -> [x, y, z] or None
+    visibility: list[Optional[list[Optional[float]]]]  # [F][L]
+    presence: list[Optional[list[Optional[float]]]]    # [F][L]
+    image_width: Optional[int] = None
+    image_height: Optional[int] = None
+
+    @model_validator(mode="after")
+    def _shapes(self) -> "PoseSequence":
+        n = len(self.frame_indices)
+        for name in ("timestamps_s", "detected", "coords", "visibility", "presence"):
+            if len(getattr(self, name)) != n:
+                raise ValueError(f"{name} has length {len(getattr(self, name))}, expected {n}")
+        n_lm = len(self.landmark_names)
+        for f, row in enumerate(self.coords):
+            if row is not None and len(row) != n_lm:
+                raise ValueError(f"frame {f}: {len(row)} landmarks, expected {n_lm}")
+            if not self.detected[f] and row is not None and any(v is not None for v in row):
+                raise ValueError(f"frame {f}: coordinates present but detected=False")
+        return self

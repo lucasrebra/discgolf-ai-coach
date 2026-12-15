@@ -1,0 +1,21 @@
+# Processing configuration. Every output stores a copy plus its SHA-256.
+# Bump config_version when defaults change in a way that affects results.
+config_version: "0.1.0"
+
+ingestion:
+  # Frame intervals whose coefficient of variation exceeds this are treated as VFR.
+  vfr_interval_cv_threshold: 0.05
+  # Allowed mismatch between ffprobe packet count and decoded frame count before warning.
+  frame_count_tolerance: 2
+
+quality:
+  min_fps_critical: 24.0      # below: temporal analysis of the arm is unreliable
+  min_fps_recommended: 60.0   # below: release-phase motion is undersampled
+  min_short_side_px: 480      # below: landmark precision degrades
+  min_duration_s: 1.0
+  max_duration_s: 60.0        # Sprint 1 assumes one throw per video
+  blur:
+    analysis_width: 640       # frames are resized to this width before measuring
+    n_samples: 30
+    # Variance-of-Laplacian at analysis_width. Scene-dependent heuristic; tune on real data.
+    low_sharpness_threshold: 50.0
