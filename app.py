@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Disc Golf AI Coach - Motion Understanding Engine CLI.
 
-Commands available so far (see README.md):
+Commands (see README.md):
+  analyze    Run the whole pipeline on one video: ingest, pose, features, segment, signature.
   ingest     Probe a video, extract metadata/timestamps and assess recording quality.
   pose       Estimate raw pose for an ingested throw, check it and draw an overlay video.
   features   Clean, filter and normalize the raw pose; compute feature series and plots.
@@ -308,6 +309,40 @@ def cmd_signature(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_analyze(args: argparse.Namespace) -> int:
+    import time
+
+    out = Path(args.output)
+    # Every step keeps its own guards; a fresh directory means none of them can meet older results.
+    if out.exists() and any(out.iterdir()):
+        raise CommandError(f"{out} is not empty; analyze needs a new output directory "
+                           "(to redo single steps, use their own commands)")
+    args.tag = None
+    segmented = 0
+    for number, (name, step) in enumerate((("ingest", cmd_ingest), ("pose", cmd_pose), ("features", cmd_features),
+                                           ("segment", cmd_segment), ("signature", cmd_signature)), start=1):
+        print(f"\n[{number}/5] {name}", flush=True)
+        start = time.perf_counter()
+        try:
+            code = step(args)
+        except CommandError as e:
+            raise CommandError(f"{name}: {e} (results of the earlier steps are kept in {out})") from e
+        print(f"  {name} took {time.perf_counter() - start:.1f} s")
+        if name == "segment":
+            segmented = code  # the signature is still useful without events, so carry on
+    print(f"\nfinished: {out}/")
+    for w in QualityReport.model_validate(read_json(out / "quality_report.json")).warnings:
+        print(f"  [{w.severity.value.upper()}] {w.code}: {w.message}")
+    if segmented:
+        print("  no events or phases could be estimated; everything else was written")
+        if read_json(out / "normalized_pose.json")["throw_direction"] == "unknown":
+            print("  the throw direction could not be estimated: analyze again into a new directory "
+                  "with --throw-direction left|right")
+    else:
+        print("  look at segmented_video.mp4 and plots/timeline.png first; all values are estimates, not validated")
+    return segmented
+
+
 def cmd_annotate(args: argparse.Namespace) -> int:
     import os
     import subprocess
@@ -425,6 +460,17 @@ def main(argv: list[str] | None = None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-v", "--verbose", action="store_true")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("analyze", help="run the whole pipeline on one video")
+    p.add_argument("--video", required=True, type=Path)
+    p.add_argument("--output", required=True, type=Path, help="new directory for this throw")
+    p.add_argument("--config", type=Path, help="YAML overriding configs/default.yaml")
+    p.add_argument("--throw-direction", choices=["left", "right"],
+                   help="image side the throw goes to (estimated from the stance if omitted)")
+    p.add_argument("--skip-blur", action="store_true", help="skip the frame-decoding blur check")
+    p.add_argument("--no-overlay", action="store_true", help="skip annotated_video.mp4")
+    add_context_args(p)
+    p.set_defaults(func=cmd_analyze)
 
     p = sub.add_parser("ingest", help="probe video metadata, timestamps and recording quality")
     p.add_argument("--video", required=True, type=Path)

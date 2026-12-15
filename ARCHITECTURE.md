@@ -1,8 +1,7 @@
 # Architecture: Motion Understanding Engine
 
-Status: **Stages 1 to 5 implemented**. Remaining in Sprint 1: the single `analyze`
-command and the acceptance review (Stage 6). Sections marked *(planned)* describe the design that later
-stages implement. Update them as they are built.
+Status: **Sprint 1 implemented** (stages 1 to 6). Sections marked *(planned)* describe designs that are
+not built yet. Update them as they are built.
 
 ## 1. Principles that shape the design
 
@@ -56,7 +55,7 @@ evaluation ── compares predictions vs manual annotations across a dataset
 | `motion_engine/evaluation/` | Event/phase metrics with tolerances, new vs development videos | done |
 | `motion_engine/signature/` | Assembles `MotionSignature` with event timing differences and values at events | done |
 | `motion_engine/pipeline.py`, `reproducibility.py` | Shared feature computation; recompute-and-compare check | done |
-| `app.py` | CLI: `ingest`, `pose`, `features`, `segment`, `signature`, `annotate`, `evaluate`, `verify`, `benchmark` now; `analyze` later | partial |
+| `app.py` | CLI: `ingest`, `pose`, `features`, `segment`, `signature`, `annotate`, `evaluate`, `verify`, `benchmark`, and `analyze`, which runs the first five in order | done |
 
 ## 4. Temporal model
 

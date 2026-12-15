@@ -206,3 +206,56 @@ Motion Signature, Streamlit annotation, evaluation metrics, reproducibility chec
 
 ### Next (Stage 6)
 `analyze` end to end, documentation, acceptance review.
+
+## 2026-12-15: Stage 6: `analyze`, new clips, review
+
+### Implemented
+- `analyze` runs ingest, pose, features, segment and signature, and ends with the quality warnings.
+  It needs a new or empty directory, stops with the failing step named, and keeps earlier results.
+- A failed segmentation does not stop it: the signature is still written, without events (exit code 1).
+- 3 new tests (88 in total). One checks that `analyze` gives the same results as the single steps.
+
+### New clips
+Seven backhand clips from public videos, not used for any rule or threshold. No 60 FPS clip with a
+usable open licence was found. A right-handed forehand, a tournament video filmed from behind and
+several videos without usable throws were rejected.
+
+Release compared with the frames, by eye and after seeing the predictions. This is a first check,
+**not a validation**, and no annotations were written.
+
+| Clip | Disc leaves the hand (s) | Estimated (s) | Window (s) | Difference |
+|---|---|---|---|---|
+| crockett_rh | 1.47-1.50 | 1.50 | 1.45-1.55 | within 0.03 |
+| safari_rh_b | 0.27-0.30 | 0.33 | 0.25-0.38 | 0.03-0.07 late |
+| alamosa_rh_c | 3.30-3.34 | 3.24 | 3.15-3.35 | 0.07-0.10 early |
+| alamosa_rh_a | 2.64-2.67 | 2.57 | 2.52-2.62 | 0.07-0.10 early, outside window |
+| mtpleasant_rh_rear | 2.00-2.04 | 2.46 | 2.36-2.57 | 0.42-0.46 late, outside window |
+| safari_rh_a | 0.33-0.37 | 0.77 | 0.68-0.82 | 0.40-0.43 late, outside window |
+| alamosa_rh_b | visible in the clip | none | - | no candidate found |
+
+- The three clips where the thrower faces the camera were within 0.1 s. The four filmed from the
+  thrower's back include both large errors and the failure. This is a hypothesis from seven clips;
+  the back-view development clip `gaithersburg_lh` did work.
+- Rules were deliberately not changed, so these clips remain usable as a test.
+- `safari_rh_a` needed `--throw-direction right`; the automatic estimate returned unknown.
+- `analyze` took 8 to 20 s per clip of 1.2 to 4.6 s on this Jetson (sum of the step times, one run each).
+- `verify` reproduced all seven clips exactly.
+
+### Review against the project rules
+The original acceptance criteria are not stored in the repo, so this uses the rules in CLAUDE.md.
+
+| Rule | Result | Evidence |
+|---|---|---|
+| CPU only, no cloud or paid service | met | CPU delegate; no network code in the engine |
+| Time from container timestamps | met | tests with variable frame rate; code search |
+| Missing is null, gaps flagged | met | schema and feature tests |
+| Raw pose and predictions never overwritten | met | `PROTECTED_FILES` tests; `analyze` refuses non-empty directories |
+| Observed, estimated and proxy labels | met | required by the schemas |
+| No judgement of technique | met | code search found none |
+| Config and its hash stored | met | every derived file |
+| Reproducible | met on this machine | 10 of 10 clips identical |
+| Phases and events estimated from a real video | partly | 9 of 10 clips segmented, two with large release errors |
+| Known accuracy | **not met** | no manual annotations yet |
+
+### Next
+Annotate the new clips, then add own throws at 60+ FPS. After that, work on the release estimate.

@@ -45,16 +45,20 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
       flags), normalization (§5), features, plots
 - [x] Stage 4: candidate events → constraint resolution → phases; confidence; timeline plot
 - [x] Stage 5: Motion Signature, Streamlit annotation, evaluation metrics, reproducibility check
-- [ ] Stage 6: `analyze` end to end, docs, acceptance-criteria review
+- [x] Stage 6: `analyze` end to end, docs, acceptance-criteria review
 
 ## Pending / known gaps
-- `datasets/raw/` (gitignored) has 3 public 30 FPS clips for development only; see its SOURCES.md.
+- `datasets/raw/` (gitignored) has 3 development clips and 7 new clips (24-30 FPS); see its SOURCES.md.
+  The new ones are held out: never tune on them without moving them to `configs/evaluation.yaml`.
   Still needed: own throws at 60+ FPS, static camera, true side view, standstill.
 - Arm features around release are unreliable: some arm swaps and wrong elbows survive cleaning,
   not all of them flagged. In 2D the follow-through can be faster than the pull, so peak wrist
   speed is not a release cue.
 - No manual annotations exist yet, so there are no error figures. Never write annotations for the
   user or invent labels. A video used for tuning must be added to `configs/evaluation.yaml`.
+- The release estimate was about 0.4 s late on 2 of 7 new clips (`mtpleasant_rh_rear`, `safari_rh_a`),
+  with the true release outside its window. Likely first task of the next sprint.
+- The original acceptance criteria are not in the repo. The Stage 6 review used the rules above.
 - Segmentation is unvalidated and its confidences are uncalibrated. Hip and shoulder onsets are
   late 2D proxies: do not use their order or spacing.
 - Pose-quality, cleaning and segmentation thresholds are untuned; they were set while looking at 3 clips.

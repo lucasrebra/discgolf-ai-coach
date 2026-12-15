@@ -5,8 +5,9 @@ interpretable description of the movement: pose, biomechanical time series, and
 motion phases and events with explicit uncertainty. It runs locally on CPU with
 open-source components only.
 
-> **Status: Sprint 1, Stage 5 of 6.** Every step works as a separate command, from video to
-> Motion Signature, manual annotation and evaluation. Accuracy has not been measured yet. See `CLAUDE.md` for progress.
+> **Status: Sprint 1, complete.** One command turns a video into a Motion Signature; manual
+> annotation and evaluation tools are included. Accuracy has not been measured yet, and the estimated
+> release was about 0.4 s late on two of seven new clips (see Limitations). See `CLAUDE.md` for progress.
 >
 > The engine measures movement; it does **not** judge technique. Nothing it outputs
 > has been validated against ground-truth biomechanics.
@@ -27,6 +28,22 @@ Verified on NVIDIA Jetson (aarch64, Ubuntu 22.04, Python 3.10). x86_64 Linux is 
 work with the same pins but has not been tested yet.
 
 ## Usage
+
+### `analyze`: everything in one command
+
+```bash
+python app.py analyze --video datasets/raw/example.mp4 --output outputs/throw_0001 \
+    --handedness right --camera-view side
+```
+
+Runs `ingest`, `pose`, `features`, `segment` and `signature`. The output directory must be new or
+empty. Look at `segmented_video.mp4` and `plots/timeline.png` first, then `motion_signature.json`.
+Always give `--handedness`: without it the throwing arm is unknown. If the throw direction cannot be
+estimated, add `--throw-direction left|right` (the side of the image the disc flies to).
+
+Exit code: 0 = done, 1 = done but no events could be estimated, 2 = stopped with an error.
+
+The sections below describe each step, for running or repeating it on its own.
 
 ### `ingest`: metadata, timestamps, recording quality
 
@@ -142,9 +159,6 @@ Compares predictions with complete annotations. Videos used to design the rules
 python app.py verify --output outputs/throw_0001
 ```
 
-### Planned
-`analyze`, the full pipeline in one command (Stage 6).
-
 ## Recording recommendations
 
 - **60 FPS or higher.** At 30 FPS, release-phase timing has about ±17 ms resolution, and the
@@ -155,6 +169,10 @@ python app.py verify --output outputs/throw_0001
 
 ## Limitations (current)
 
+- **Check the estimated release against the video.** On seven new clips, compared by eye: about 0.4 s
+  late on two, within about 0.1 s on four, and not found on one. In the two large errors the true
+  release was outside the reported time window, although the confidence was low (0.24 and 0.16).
+- Only backhand throws. Other throws are not detected as such and give meaningless results.
 - Raw pose is unreliable around release: on the development clips, wrists are misplaced and
   left/right labels swap. Cleaning repairs or flags many of these frames, not all.
 - Angles are 2D projections. An elbow angle near 0° usually means the forearm points at the
@@ -164,6 +182,8 @@ python app.py verify --output outputs/throw_0001
 
 ## Troubleshooting
 
+- **Many `Sparsity tensors may not yet be fully supported` lines.** MediaPipe prints them while loading
+  the model. They do not stop the analysis.
 - **`pip install` hangs with retries to `pypi.ngc.nvidia.com`.** Your pip config adds an
   unreachable index. Use `PIP_CONFIG_FILE=/dev/null pip install ...` (the setup script does this).
 - **`cv2` import errors or a wrong OpenCV version.** Only `opencv-contrib-python` may be installed.

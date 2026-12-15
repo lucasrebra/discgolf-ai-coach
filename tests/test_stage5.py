@@ -107,6 +107,52 @@ def test_signature_combines_uncertainty_and_keeps_missing():
         build_signature(ThrowContext(throw_id="t"), _video(), features, ev, ph, None, meta.model_copy(update={"config_sha256": "z"}))
 
 
+# ---- analyze ------------------------------------------------------------------------------------
+
+def _analyze(monkeypatch, video: Path, out: Path, track, *extra: str) -> int:
+    """Real pipeline on a test pattern, with a synthetic track in place of the pose model."""
+    import motion_engine.pose as pose
+
+    class NoModel:
+        def __init__(self, cfg): ...
+        def __enter__(self): return self
+        def __exit__(self, *exc): ...
+
+    def fake(reader, estimator, config_sha256):
+        raw = raw_from(track, dt=1 / 30, detected=None if track.any() else [False] * len(track))
+        raw.source_video_sha256, raw.config_sha256 = reader.metadata.sha256, config_sha256
+        return raw
+
+    monkeypatch.setattr(pose, "MediaPipeEstimator", NoModel)
+    monkeypatch.setattr(pose, "run_pose_estimation", fake)
+    return app.main(["analyze", "--video", str(video), "--output", str(out), "--handedness", "right", *extra])
+
+
+def test_analyze_gives_the_same_as_the_single_steps(video_dir, tmp_path, monkeypatch, outputs):
+    out = tmp_path / "a"
+    code = _analyze(monkeypatch, video_dir / "cfr30.mp4", out, swings())
+    single = outputs / "t1"
+    for name, key in (("features.json", "series"), ("predicted_events.json", "events"), ("predicted_phases.json", "phases")):
+        assert read_json(out / name)[key] == read_json(single / name)[key]
+    assert code == (1 if read_json(out / "predicted_events.json")["failure_reason"] else 0)
+    MotionSignature.model_validate(read_json(out / "motion_signature.json"))
+    assert (out / "annotated_video.mp4").is_file() and (out / "filtered_video.mp4").is_file()
+
+
+def test_analyze_never_touches_an_existing_directory(video_dir, tmp_path, monkeypatch, capsys):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "notes.txt").write_text("mine")
+    assert _analyze(monkeypatch, video_dir / "cfr30.mp4", tmp_path / "a", swings()) == 2
+    assert "not empty" in capsys.readouterr().err and [p.name for p in (tmp_path / "a").iterdir()] == ["notes.txt"]
+
+
+def test_analyze_stops_with_a_reason_when_nobody_is_visible(video_dir, tmp_path, monkeypatch, capsys):
+    out = tmp_path / "a"
+    assert _analyze(monkeypatch, video_dir / "cfr30.mp4", out, swings() * 0) == 2
+    assert "features: no person was detected" in capsys.readouterr().err
+    assert (out / "raw_pose.json").is_file() and not (out / "features.json").exists()
+
+
 # ---- annotation ---------------------------------------------------------------------------------
 
 @pytest.fixture
