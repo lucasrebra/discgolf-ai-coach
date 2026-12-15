@@ -173,6 +173,16 @@ python app.py verify --output outputs/throw_0001
 - **Side view** (perpendicular to the throwing line) or **oblique** (30–60°). Other views are out of scope.
 - Good light (short exposure reduces motion blur). A single person in frame.
 
+## Coach (experimental)
+
+```bash
+python -m coach outputs/throw_a outputs/throw_b --output outputs/entrenador.html
+```
+
+Writes a page in Spanish with up to four comments per analysed throw, the frames they are based on and links to the
+coaching guides used. It says nothing when the measurement is not clear. Nobody has checked that the advice is right.
+Throws must be analysed with this version, and `--camera-view side` is needed for the comment on shoulders.
+
 ## Limitations (current)
 
 - **Check the estimated release against the video.** On ten clips not used to design the rules it was within

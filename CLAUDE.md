@@ -3,7 +3,16 @@
 ## What this is
 Sprint 1: a CPU-only engine that turns a smartphone video of a disc golf **backhand** throw
 into a structured, interpretable Motion Signature (pose → features → phases/events).
-It measures movement. It must **never** judge technique or hardcode an ideal backhand.
+The engine (`motion_engine/`, `app.py`) measures movement. It must **never** judge technique or hardcode an ideal backhand.
+
+## Coach (branch `entrenador` only, experimental)
+Approved by the user on 2026-12-15 as a separate part. `coach/` reads engine outputs and comments on them in Spanish.
+- The engine never imports `coach` (there is a test). Coaching thresholds live only in `coach/rules.yaml`.
+- What to aim for must come from a source that was actually read and is linked. Numbers are ours: say so.
+- No advice unless it holds over the whole uncertainty window. "No lo sé" is a normal answer.
+- No comments on elbow, wrist, grip, disc angle or pull path: not visible or not measured well enough.
+- Look at the frames behind every new kind of advice before showing it to the user. Two wrong comments were found that way.
+- Do not merge into `main` unless the user asks.
 
 ## Environment
 - Jetson (aarch64), Ubuntu 22.04, Python 3.10, venv at `.venv/`. Run things with `.venv/bin/python`.

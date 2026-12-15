@@ -386,3 +386,18 @@ Each clip was tried with the correct hand and with the wrong one:
   The rule was not changed because of it.
 - About half of the wrong hands pass unnoticed: the other arm also swings and the scores are then close.
 - Correct hands are judged by eye, by an AI.
+
+## 2026-12-15: First experimental coach (branch `entrenador`, rules 0.1.0)
+
+`coach/` turns a Motion Signature into comments: release after the plant, reach-back peak at the plant, shoulder turn
+and follow-through. Aims come from two Innova guides and one by Discount Disc Golf, all read in full. Ultiworld
+articles could not be opened and are not used. Search excerpts suggest that coaches disagree on the exact reach-back timing,
+so that comment says so. All numeric limits are ours and were set while looking at the 20 clips, held-out ones included.
+
+Tried on 20 clips, the first version gave three pieces of advice. Checking the frames by eye (an AI did it):
+- Shoulder turn on `waco_rh_a` and `waco_rh_b`: the picture agrees, the chest faces the camera at the reach-back.
+- Reach-back timing on `safari_rh_b`: **wrong**, caused by a misplaced leg. Now a front foot drawn more than half a torso
+  above the rear one silences the plant comments. This also silences correct ones (`crockett_rh`, camera perspective).
+- A "good" follow-through on `librarians_rh_c` was also wrong, so the hand must now clearly pass the body.
+
+Only one kind of advice has been seen to work on real throws, on two clips. No coach has reviewed any of it.

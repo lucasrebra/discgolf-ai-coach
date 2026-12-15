@@ -1,0 +1,19 @@
+# Coaching rules. What to aim for comes from the sources; every number below is OURS, untuned and unvalidated.
+rules_version: "0.1.0"
+min_confidence: 0.4          # events less certain than this get no comment
+min_clear_share: 0.8         # share of clearly seen samples needed while the arm is judged
+max_planted_foot_height: 0.5 # a planted front foot drawn this much above the rear one means the legs are misplaced (torso lengths)
+min_follow_through: 0.25     # how far past the pelvis the hand must clearly go after the release (torso lengths)
+reach_tolerance_s: 0.1       # "the same moment", about three frames at 30 FPS
+shoulders_turned: 0.25       # visible shoulder line towards the target, torso lengths: at or below = turned
+shoulders_open: 0.5          # above = clearly not turned; in between no comment
+sources:
+  innova_far:
+    title: "Innova: How to Throw Backhands… Really Far"
+    url: https://www.innovadiscs.com/tips/how-to-throw-backhands-really-far/
+  innova_errors:
+    title: "Innova: Common Throwing Errors Holding Back Your Game"
+    url: https://www.innovadiscs.com/tips/common-throwing-errors-holding-back-your-game/
+  discount:
+    title: "Discount Disc Golf: Disc Golf Backhand Throw Mechanics"
+    url: https://discountdiscgolf.com/disc-golf-backhand-throw-mechanics/
