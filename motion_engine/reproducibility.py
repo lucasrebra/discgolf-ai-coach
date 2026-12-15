@@ -10,7 +10,7 @@ import numpy as np
 from .config import load_config
 from .io import read_json
 from .pipeline import features_from_pose
-from .pose import MediaPipeEstimator, run_pose_estimation
+from .pose import MediaPipeEstimator, estimate_thrower_pose
 from .pose.processing import to_array
 from .schemas import (
     FeatureSet, FrameTimeline, NormalizedPose, PredictedEvents, PredictedPhases, RawPose, ThrowContext, VideoMetadata,
@@ -49,7 +49,10 @@ def verify_throw(out: Path) -> dict[str, Any]:
     pose_cfg = load_config(out / "processing_config.yaml")
     with MediaPipeEstimator(pose_cfg.pose) as est:
         result["same_pose_model"] = (est.model_sha256, est.version) == (stored_raw.model_sha256, stored_raw.image.estimator_version)
-        raw = run_pose_estimation(VideoReader(recorded.path, recorded, stored_timeline), est, stored_raw.config_sha256)
+    raw = estimate_thrower_pose(VideoReader(recorded.path, recorded, stored_timeline),
+                                lambda n: MediaPipeEstimator(pose_cfg.pose, max_people=n),
+                                pose_cfg.pose.thrower, stored_raw.config_sha256)
+    result["same_person_selected"] = raw.thrower == stored_raw.thrower
     n = len(raw.image.landmark_names)
     result["raw_pose_max_difference"] = _max_difference(to_array(raw.image.coords, n, 3), to_array(stored_raw.image.coords, n, 3))
 

@@ -41,7 +41,7 @@ evaluation ── compares predictions vs manual annotations across a dataset
 
 | Module | Responsibility | Status |
 |---|---|---|
-| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.5.0) |
+| `motion_engine/schemas/` | Pydantic contracts for all artifacts; `SCHEMA_VERSION` | done (draft 0.6.0) |
 | `motion_engine/config.py` | Typed config, YAML layering, SHA-256 for provenance | done |
 | `motion_engine/io.py` | Atomic JSON writes, environment capture | done |
 | `motion_engine/video_processing/video_metadata.py` | ffprobe probing, PTS timeline, rotation, VFR stats | done |
@@ -94,6 +94,10 @@ Design decisions:
 - **Throw direction** is given by the user or estimated from which foot leads around peak
   wrist speed. This assumes backhand geometry (throwing side towards the target). If the vote
   is unclear it stays `unknown` and forward-signed features are not produced.
+- **Whose pose** (`pose/thrower.py`): a multi-person detector runs next to the single-person tracker and the
+  person with the largest arm movement relative to their pelvis is taken as the thrower. If the tracker is already
+  on them, its output is stored unchanged. Otherwise it runs again on the image area around them; the detector's
+  own poses are a last resort, because they are not smoothed. The choice is stored in `raw_pose.json::thrower`.
 - **Cleaning before filtering** (`pose/cleaning.py`): label swaps, single-frame spikes and
   implausibly fast steps. Each change is a `PoseCorrection` in `filtered_pose.json`. Nothing is
   differentiated or smoothed across an implausible step.

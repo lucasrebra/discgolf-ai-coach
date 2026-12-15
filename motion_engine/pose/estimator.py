@@ -7,7 +7,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Optional
 
-from ..schemas.pose import N_LANDMARKS, PoseSequence, RawPose, Vec
+from ..schemas.pose import N_LANDMARKS, PoseSequence, RawPose, ThrowerSelection, Vec
 from ..video_processing.video_loader import VideoFrame, VideoReader
 
 log = logging.getLogger(__name__)
@@ -35,6 +35,11 @@ class PoseEstimator(ABC):
     def process(self, frame: VideoFrame) -> Optional[FramePose]:
         """Return the pose, or None if no person was detected."""
 
+    def process_people(self, frame: VideoFrame) -> list[FramePose]:
+        """Everyone found in the frame, in arbitrary order. Estimators for one person return at most one."""
+        pose = self.process(frame)
+        return [pose] if pose else []
+
     def close(self) -> None:
         """Release resources."""
 
@@ -47,7 +52,12 @@ class PoseEstimator(ABC):
 
 def run_pose_estimation(reader: VideoReader, estimator: PoseEstimator, config_sha256: str) -> RawPose:
     """Stream the video through the estimator. Every timeline frame gets an entry."""
-    poses: dict[int, Optional[FramePose]] = {fr.index: estimator.process(fr) for fr in reader}
+    return build_raw_pose(reader, estimator, config_sha256, {fr.index: estimator.process(fr) for fr in reader})
+
+
+def build_raw_pose(reader: VideoReader, estimator: PoseEstimator, config_sha256: str,
+                   poses: dict[int, Optional[FramePose]], thrower: Optional[ThrowerSelection] = None) -> RawPose:
+    """``poses`` has one entry per decoded frame; frames that are not in it were not decoded."""
     ts = reader.timeline.timestamps_s
     not_decoded = [i for i in range(len(ts)) if i not in poses]
     if not_decoded:
@@ -78,5 +88,6 @@ def run_pose_estimation(reader: VideoReader, estimator: PoseEstimator, config_sh
         config_sha256=config_sha256,
         image=sequence("image_normalized"),
         world=sequence("world_estimated_m"),
+        thrower=thrower,
         frames_not_decoded=not_decoded,
     )

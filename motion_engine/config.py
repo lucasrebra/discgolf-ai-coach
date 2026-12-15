@@ -42,11 +42,29 @@ class PoseQualityConfig(StrictModel):
     max_pair_interval_s: float = 0.1
 
 
+class ThrowerConfig(StrictModel):
+    """Who is throwing when several people are in view. Heuristic, untuned. Lengths in torso lengths."""
+
+    max_people: int = Field(4, ge=1)  # 1: only the single-person tracker, as before
+    max_lost_s: float = 0.5
+    max_step_torso: float = 0.6
+    max_drift_torso_s: float = 4.0
+    min_presence_s: float = 0.3
+    activity_window_s: float = 0.6
+    duplicate_torso: float = 0.3
+    same_person_torso: float = 0.6
+    crop_margin_torso: float = 1.0
+    min_agreement: float = 0.9
+    min_arm_movement: float = 1.0
+    max_rival_share: float = 0.7
+
+
 class PoseConfig(StrictModel):
     model: Literal["lite", "full", "heavy"] = "full"
     min_pose_detection_confidence: float = 0.5
     min_pose_presence_confidence: float = 0.5
     min_tracking_confidence: float = 0.5
+    thrower: ThrowerConfig = Field(default_factory=ThrowerConfig)
 
 
 class CleaningConfig(StrictModel):
@@ -123,7 +141,7 @@ class QualityConfig(StrictModel):
 
 
 class ProcessingConfig(StrictModel):
-    config_version: str = "0.5.0"
+    config_version: str = "0.6.0"
     ingestion: IngestionConfig = Field(default_factory=IngestionConfig)
     quality: QualityConfig = Field(default_factory=QualityConfig)
     pose: PoseConfig = Field(default_factory=PoseConfig)

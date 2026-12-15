@@ -177,8 +177,9 @@ python app.py verify --output outputs/throw_0001
 
 - **Check the estimated release against the video.** On ten clips not used to design the rules it was within
   0.1 s of the label on eight and not found on two. An AI made those labels; there are no human labels yet.
-- **Only the thrower should be in view.** With other people in the frame the pose may follow the wrong person,
-  and no warning says so.
+- **Other people in view.** The engine measures the person whose arms move most. It warns when it had to
+  switch to them or when two people move alike, but it does not recognise a throw: check `annotated_video.mp4`.
+- **A wrong `--handedness` is not detected.** It gives wrong or missing events.
 - Keep recording after the release. A clip that ends right after it may give no events.
 - If the clip starts in the middle of the pull, a second arm stretch after the release can still be
   mistaken for the release.

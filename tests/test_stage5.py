@@ -113,18 +113,12 @@ def _analyze(monkeypatch, video: Path, out: Path, track, *extra: str) -> int:
     """Real pipeline on a test pattern, with a synthetic track in place of the pose model."""
     import motion_engine.pose as pose
 
-    class NoModel:
-        def __init__(self, cfg): ...
-        def __enter__(self): return self
-        def __exit__(self, *exc): ...
-
-    def fake(reader, estimator, config_sha256):
+    def fake(reader, make, cfg, config_sha256):
         raw = raw_from(track, dt=1 / 30, detected=None if track.any() else [False] * len(track))
         raw.source_video_sha256, raw.config_sha256 = reader.metadata.sha256, config_sha256
         return raw
 
-    monkeypatch.setattr(pose, "MediaPipeEstimator", NoModel)
-    monkeypatch.setattr(pose, "run_pose_estimation", fake)
+    monkeypatch.setattr(pose, "estimate_thrower_pose", fake)
     return app.main(["analyze", "--video", str(video), "--output", str(out), "--handedness", "right", *extra])
 
 

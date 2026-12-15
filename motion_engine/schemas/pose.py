@@ -70,6 +70,26 @@ class PoseSequence(StrictModel):
         return self
 
 
+class PersonSummary(StrictModel):
+    """One person followed through the clip. ``arm_movement`` is a 2D proxy, in torso lengths."""
+
+    frame_range: tuple[int, int]
+    n_frames: int
+    arm_movement: float
+    pelvis_first: list[float] = Field(description="normalised x, y of the pelvis when first seen")
+
+
+class ThrowerSelection(StrictModel):
+    """Whose pose is stored. An estimate: the person whose arms move most, listed first."""
+
+    source: Literal["single_person_tracker", "cropped_to_thrower", "multi_person_tracker"]
+    people: list[PersonSummary]
+    tracker_agreement: Optional[float] = Field(
+        default=None, description="share of the first person's frames where the stored track is on them")
+    crop_px: Optional[tuple[int, int, int, int]] = Field(
+        default=None, description="x0, y0, x1, y1 of the image area the stored track was computed on")
+
+
 class RawPose(StrictModel):
     """Unfiltered estimator output for one throw (raw_pose.json). Written once.
 
@@ -84,6 +104,7 @@ class RawPose(StrictModel):
     config_sha256: str
     image: PoseSequence
     world: PoseSequence
+    thrower: Optional[ThrowerSelection] = None  # None: nobody else was looked for
     frames_not_decoded: list[int] = Field(
         default_factory=list, description="timeline frames the decoder did not deliver; stored as undetected"
     )

@@ -1,6 +1,6 @@
 # Processing configuration. Every output stores a copy plus its SHA-256.
 # Bump config_version when defaults change in a way that affects results.
-config_version: "0.5.0"
+config_version: "0.6.0"
 
 ingestion:
   # Frame intervals whose coefficient of variation exceeds this are treated as VFR.
@@ -45,6 +45,21 @@ pose:
   min_pose_detection_confidence: 0.5
   min_pose_presence_confidence: 0.5
   min_tracking_confidence: 0.5
+  # Whose pose is stored when several people are in view: the one whose arms move most.
+  # Lengths in torso lengths. Untuned: set on eleven clips, only one of them with a bystander problem.
+  thrower:
+    max_people: 4                     # 1: do not look for other people (much faster)
+    max_lost_s: 0.5                   # a person unseen for longer counts as somebody new
+    max_step_torso: 0.6               # detection jitter allowed between frames ...
+    max_drift_torso_s: 4.0            # ... plus this much per second
+    min_presence_s: 0.3
+    activity_window_s: 0.6            # about the length of a pull
+    duplicate_torso: 0.3              # two detections this close are the same person
+    same_person_torso: 0.6            # a track this close to a person is on that person
+    crop_margin_torso: 1.0
+    min_agreement: 0.9                # share of frames the stored track must be on the thrower
+    min_arm_movement: 1.0             # below: warn that nobody seems to throw
+    max_rival_share: 0.7              # above: warn that another person moves almost as much
 
 # Removal of tracker errors before filtering. Untuned: set by inspecting three 30 FPS clips.
 # Distances are in torso lengths relative to the pelvis.

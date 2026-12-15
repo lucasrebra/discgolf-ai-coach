@@ -343,3 +343,26 @@ Labels marked uncertain are left out. The mean error covers found events only.
 - `repeated_frames` fired on the three clips with doubled frames and on none of the other seven.
 - `movement_end` was reported on two clips where the labels say it is not in the clip.
 - No clip has 60 real FPS.
+
+## 2026-12-15: Follow the thrower, not a bystander (config and schema 0.6.0)
+
+`teeoff_rh` showed that the tracker can follow a bystander. Now a second detector finds up to four people, each is
+followed, and the one whose wrists sweep furthest relative to their own pelvis within 0.6 s is taken as the thrower.
+
+- Arm movement on the clips used for design: throwers 1.8 to 3.3 torso lengths, the bystander 0.04.
+- The detector's own poses jitter (pelvis jumps of about 30 px on `teeoff_rh`), so they only locate the thrower. The
+  usual tracker then runs on that image area.
+- New warnings: `thrower_selected`, `uncertain_thrower`, `no_clear_throw_movement`.
+- The other 19 clips give exactly the same pose and events as before.
+
+**Correction.** The thrower in `teeoff_rh` is left-handed. The AI had labelled him right-handed, so the clip would have
+failed in the first test even with the right person. Handedness of the other nine new clips was checked again by eye.
+With the correct hand, the release is 33 ms early, the plant 133 ms early and the follow-through 33 ms early
+(uncertain label). The furthest reach-back is 0.6 s early against an uncertain label made under the wrong hand.
+
+`teeoff_rh` was used for this design, so it is now a development clip and nine held-out clips are left. On those nine:
+release found on 8, within 67 ms on 7 of them.
+
+Limits: one real clip needed the switch. Two people throwing in the same video is only tested with synthetic bodies.
+Handedness errors are not detected.
+Cost: pose on `waco_rh_b` (87 frames, 1080p) takes 22 s instead of 8 s. `pose.thrower.max_people: 1` switches it off.

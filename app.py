@@ -112,7 +112,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
 
 
 def cmd_pose(args: argparse.Namespace) -> int:
-    from motion_engine.pose import MediaPipeEstimator, assess_pose_quality, run_pose_estimation
+    from motion_engine.pose import MediaPipeEstimator, assess_pose_quality, estimate_thrower_pose
     from motion_engine.visualization import write_overlay_video
 
     out = Path(args.output)
@@ -137,12 +137,11 @@ def cmd_pose(args: argparse.Namespace) -> int:
 
     reader = VideoReader(recorded.path, recorded, timeline, cfg.ingestion.frame_count_tolerance)
     try:
-        estimator = MediaPipeEstimator(cfg.pose)
+        raw = estimate_thrower_pose(reader, lambda n: MediaPipeEstimator(cfg.pose, max_people=n),
+                                    cfg.pose.thrower, cfg.sha256())
     except FileNotFoundError as e:
         raise CommandError(str(e)) from e
-    with estimator:
-        raw = run_pose_estimation(reader, estimator, cfg.sha256())
-    quality = assess_pose_quality(report, raw, cfg.quality.pose)
+    quality = assess_pose_quality(report, raw, cfg.quality.pose, cfg.pose.thrower)
     write_json(out / "raw_pose.json", raw, compact=True)
     write_json(out / "quality_report.json", quality)
     if not args.no_overlay:

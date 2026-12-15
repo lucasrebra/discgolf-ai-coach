@@ -10,7 +10,7 @@ import warnings
 
 import numpy as np
 
-from ..config import PoseQualityConfig
+from ..config import PoseQualityConfig, ThrowerConfig
 from ..schemas.common import Severity
 from ..schemas.pose import LANDMARK_INDEX, PoseSequence, RawPose
 from ..schemas.quality import QualityReport, QualityWarning
@@ -83,12 +83,43 @@ def suspected_jumps(px: np.ndarray, ts: np.ndarray, torso: float, cfg: PoseQuali
     return [int(i) + 1 for i in np.flatnonzero(hit)]
 
 
-def assess_pose_quality(report: QualityReport, raw: RawPose, cfg: PoseQualityConfig) -> QualityReport:
+def thrower_warnings(raw: RawPose, cfg: ThrowerConfig) -> list[QualityWarning]:
+    """Doubts about whose body was measured."""
+    sel = raw.thrower
+    if sel is None or not sel.people:
+        return []
+    out = []
+    best = sel.people[0]
+    if sel.source != "single_person_tracker":
+        seen_at = f"first seen {best.pelvis_first[0]:.0%} from the left edge"
+        note = ("" if sel.source == "cropped_to_thrower" else
+                "; tracking around them failed too, so the pose is unsmoothed and less precise")
+        out.append(QualityWarning(
+            code="thrower_selected", severity=Severity.WARNING, frame_range=best.frame_range,
+            message=f"several people in view: measured the one whose arms move most ({seen_at}){note}. "
+                    "Check it in annotated_video.mp4"))
+    if best.arm_movement < cfg.min_arm_movement:
+        out.append(QualityWarning(
+            code="no_clear_throw_movement", severity=Severity.WARNING,
+            message="the person measured hardly moves their arms; it may not be the thrower",
+            value=best.arm_movement, threshold=cfg.min_arm_movement))
+    elif len(sel.people) > 1:
+        share = sel.people[1].arm_movement / best.arm_movement
+        if share > cfg.max_rival_share:
+            out.append(QualityWarning(
+                code="uncertain_thrower", severity=Severity.WARNING,
+                message="another person moves their arms almost as much; check who was measured in annotated_video.mp4",
+                value=share, threshold=cfg.max_rival_share, frame_range=sel.people[1].frame_range))
+    return out
+
+
+def assess_pose_quality(report: QualityReport, raw: RawPose, cfg: PoseQualityConfig,
+                        thrower: ThrowerConfig | None = None) -> QualityReport:
     """Return a copy of the video-level report extended with pose metrics and warnings."""
     seq = raw.image
     ts = np.asarray(seq.timestamps_s)
     det = np.asarray(seq.detected, dtype=bool)
-    new: list[QualityWarning] = []
+    new = thrower_warnings(raw, thrower or ThrowerConfig())
 
     def warn(code: str, message: str, value: float | None = None, threshold: float | None = None,
              severity: Severity = Severity.WARNING, frames: tuple[int, int] | None = None) -> None:
