@@ -54,11 +54,15 @@ It measures movement. It must **never** judge technique or hardcode an ideal bac
 - Arm features around release are unreliable: some arm swaps and wrong elbows survive cleaning,
   not all of them flagged. In 2D the follow-through can be faster than the pull, so peak wrist
   speed is not a release cue.
-- No manual annotations exist yet, so there are no error figures. Never write annotations for the
+- No human annotations exist yet, so there are no valid error figures. Never write annotations for the
   user or invent labels. A video used for tuning must be added to `configs/evaluation.yaml`.
 - The release estimate was about 0.4 s late on 2 of 7 new clips (`mtpleasant_rh_rear`, `safari_rh_a`),
   with the true release outside its window. Likely first task of the next sprint.
 - The original acceptance criteria are not in the repo. The Stage 6 review used the rules above.
+- `outputs/revision_ia/` holds labels made by an AI at the user's request, after seeing the predictions.
+  They are orientation only: never report them as validation or copy them to `outputs/<throw>/`.
+- Videos with repeated frames (e.g. 15 FPS stored as 30) are not detected; the `alamosa_*` clips have this.
+- Plant foot contact was 0.13-0.5 s late on 5 of 6 new clips (AI labels).
 - Segmentation is unvalidated and its confidences are uncalibrated. Hip and shoulder onsets are
   late 2D proxies: do not use their order or spacing.
 - Pose-quality, cleaning and segmentation thresholds are untuned; they were set while looking at 3 clips.

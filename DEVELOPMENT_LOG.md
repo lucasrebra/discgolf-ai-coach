@@ -262,3 +262,27 @@ Annotate the new clips, then add own throws at 60+ FPS. After that, work on the 
 
 ### Added after the review
 - The annotation page is in Spanish. Files, schema names and the command line stay in English.
+
+## 2026-12-15: AI review of the seven new clips
+
+At the user's request, an AI (Claude) labelled the seven clips from still frames. The labels are in
+`outputs/revision_ia/`, separate from any human annotation. The AI had already seen the predictions.
+**These figures are orientation, not validation.** `scripts/review_report.py` builds the visual report.
+
+| Event | Found | Within 67 ms | Mean absolute error |
+|---|---|---|---|
+| max_reach_back | 5 of 6 | 4 of 5 | 55 ms |
+| plant_foot_contact | 6 of 7 | 1 of 6 | 245 ms, late in 5 of 6 |
+| power_pocket | 4 of 5 | 2 of 4 | 154 ms |
+| release_estimated | 6 of 7 | 2 of 6 | 182 ms |
+| max_follow_through | 3 of 4 | 2 of 3 | 111 ms |
+
+Labels marked uncertain are left out, including every label of hip onset, shoulder onset and peak wrist speed.
+
+- The two large release errors seem to share a cause: after the release the arm folds and then extends
+  towards the target again, and the estimate falls on that second extension. Not tested yet.
+- The three `alamosa_*` clips contain every frame twice (measured: 54 of 108, 42 of 84 and 69 of 138 frames
+  nearly identical to the previous one). They are 15 FPS videos stored as 30, and the quality check does not notice.
+- Labels changed one earlier reading: on `mtpleasant_rh_rear` the disc is already apart from the hand at
+  2.00 s, so the release error is 0.46 s.
+- No rule was changed. Once these findings are used to fix rules, these clips stop being a clean test.

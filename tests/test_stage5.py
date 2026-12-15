@@ -250,3 +250,20 @@ def test_verify_detects_changes(outputs, video_dir, tmp_path):
     assert app.main(["pose", "--output", str(out), "--no-overlay"]) == 0
     assert app.main(["verify", "--output", str(out)]) == 0
     assert app.main(["verify", "--output", str(outputs / "t1")]) == 1  # its raw pose did not come from the video
+
+
+def test_review_report_shows_labels_and_who_made_them(outputs, monkeypatch):
+    import runpy
+    import sys
+
+    d, script = outputs / "t1", str(ROOT / "scripts/review_report.py")
+    monkeypatch.setattr(sys, "argv", [script, "--labels", str(outputs), "--results", str(outputs)])
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(script, run_name="__main__")
+    assert e.value.code == 2  # nothing annotated yet
+    ann = new_annotation(d, "ia_x").model_copy(update={"status": AnnotationStatus.COMPLETE})
+    save_annotation(d, ann.model_copy(update={"events": [AnnotatedEvent(name=E.RELEASE_ESTIMATED, time_s=1.0)]}))
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(script, run_name="__main__")
+    page = (outputs / "informe.html").read_text()
+    assert e.value.code == 0 and "las ha hecho una IA" in page and "<title>Marca: 1.000 s</title>" in page

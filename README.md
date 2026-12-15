@@ -153,6 +153,12 @@ python app.py evaluate --report outputs/evaluation.json
 Compares predictions with complete annotations. Videos used to design the rules
 (`configs/evaluation.yaml`) are reported separately, because results on them prove nothing.
 
+To see labels and predictions side by side, with frames and a timeline per throw:
+
+```bash
+python scripts/review_report.py --labels outputs        # writes outputs/informe.html (in Spanish)
+```
+
 ### `verify`: can the results be reproduced?
 
 ```bash
