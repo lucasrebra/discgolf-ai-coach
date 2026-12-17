@@ -1,16 +1,71 @@
 # Disc Golf AI Coach: Motion Understanding Engine
 
-Turns a smartphone video of a disc golf backhand throw into a structured,
-interpretable description of the movement: pose, biomechanical time series, and
-motion phases and events with explicit uncertainty. It runs locally on CPU with
-open-source components only.
+**Film a disc golf backhand with your phone, get back what your body did and when.**
+Pose, throw phases and key moments such as the plant and the release, each with its uncertainty.
+Everything runs locally on a CPU with open-source tools: no GPU, no cloud, no paid APIs.
 
-> **Status: Sprint 1, complete.** One command turns a video into a Motion Signature; manual
-> annotation and evaluation tools are included. Accuracy on new videos has not been
-> measured yet (see Limitations). See `CLAUDE.md` for progress.
->
-> The engine measures movement; it does **not** judge technique. Nothing it outputs
-> has been validated against ground-truth biomechanics.
+![Python 3.10](https://img.shields.io/badge/python-3.10-3776ab)
+![MediaPipe](https://img.shields.io/badge/pose-MediaPipe-0097a7)
+![CPU only](https://img.shields.io/badge/runs%20on-CPU%20only-555)
+![No cloud](https://img.shields.io/badge/cloud-none-555)
+![Status](https://img.shields.io/badge/status-research%20prototype-orange)
+
+<p align="center">
+  <img src="docs/media/demo.gif" width="380" alt="A disc golfer throwing a backhand with a skeleton drawn on top; below, the phase name changes from setup to follow-through and a bar shows the estimated release">
+  <br><sub>Output on a public clip, slowed down 2×. Phases ending in <b>?</b> were found with low confidence.
+  Video: Scott Schiller, CC BY-SA 2.0 (<a href="#media-credits">credits</a>).</sub>
+</p>
+
+> **Status: research prototype.** The engine measures movement; it does **not** judge technique.
+> Nothing has been validated against human labels or lab biomechanics yet (see [Limitations](#limitations-current)).
+> An experimental coach that turns measurements into tips lives on the
+> [`entrenador`](https://github.com/lucasrebra/discgolf-ai-coach/tree/entrenador) branch.
+
+## What it does
+
+| | |
+|---|---|
+| 🎥 **Reads the video honestly** | Real frame times from the file, recording checks (frame rate, blur, repeated frames, small person) |
+| 🦴 **Finds the body** | 33 landmarks per frame with MediaPipe; picks the thrower when other people are in view |
+| 🧹 **Cleans the track** | Fixes left/right swaps and spikes, smooths without lag, never invents long gaps |
+| ⏱️ **Finds the moments** | Reach-back, plant, power pocket, release, follow-through, each with a time window and a confidence |
+| ⚠️ **Says when in doubt** | Warnings for a bystander, a possibly wrong hand, low frame rate, lost limbs |
+| 🔁 **Reproducible** | Every output stores its config and hash; `verify` recomputes everything from the video |
+
+```mermaid
+flowchart LR
+    V[Phone video] --> I[ingest<br/>timestamps, quality]
+    I --> P[pose<br/>MediaPipe, thrower choice]
+    P --> F[features<br/>cleaning, angles, speeds]
+    F --> S[segment<br/>events and phases]
+    S --> M[signature<br/>one JSON per throw]
+    M -. branch entrenador .-> C[coach<br/>tips in Spanish]
+```
+
+## Results at a glance
+
+<p align="center"><img src="docs/media/release_accuracy.png" width="640" alt="Dot plot of release timing error on 8 held-out clips: 7 within ±67 ms, one at +100 ms"></p>
+
+All figures below were measured on this machine and on public clips. They are the first numbers, not a validation.
+
+| Measure | Result | Notes |
+|---|---|---|
+| Release found, clips not used for tuning | **8 of 9** | the missing one ends 50 ms after the release |
+| Release within ±67 ms of the label | **7 of 8** | labels by an AI, made before the engine ran |
+| Wrong `--handedness` noticed | **5 of 9** | 1 false alarm with the correct hand |
+| Bystander in view | **1 of 1** clip fixed | the other 19 clips gave identical results |
+| Full analysis of a 2.1 s, 720p clip | **29.5 s** | NVIDIA Jetson Orin Nano, 6 CPU cores |
+| Pose per frame (median) | **40 / 62 / 226 ms** | MediaPipe lite / full (default) / heavy |
+| Automated tests | **113** passing | synthetic videos: they check the mechanics, not accuracy |
+
+The clips are 24-30 FPS videos from archive.org and Wikimedia. Own recordings at 60 FPS and human labels are the next step.
+
+<details>
+<summary><b>See everything one analysis produces</b> (timeline of phases, events and wrist motion)</summary>
+<br>
+<img src="docs/media/timeline.png" alt="Timeline: frames at each key moment, phase bars, event intervals and wrist curves for one throw">
+<br><sub>Video: Scott Schiller, CC BY-SA 2.0.</sub>
+</details>
 
 ## Installation (Linux)
 
@@ -218,3 +273,11 @@ rotation and schemas, not biomechanical accuracy.
 - `ARCHITECTURE.md`: modules, data flow, coordinate systems, schemas, segmentation strategy, risks.
 - `CLAUDE.md`: project rules and stage checklist.
 - `DEVELOPMENT_LOG.md`: decisions, experiments, bugs, benchmarks.
+
+## Media credits
+
+The animation and the timeline in `docs/media/` are derived from
+[Eric Wu and Scott Schiller playing disc golf at DeLaveaga](https://commons.wikimedia.org/wiki/File:Eric_Wu_and_Scott_Schiller_playing_disc_golf_at_DeLaveaga.webm)
+by Scott Schiller, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). They were cut, slowed down and
+had the estimated skeleton, phases and charts added, and are shared under the same licence. No other test video is
+published here: most have no licence that allows it. `scripts/make_readme_media.py` rebuilds these files.
